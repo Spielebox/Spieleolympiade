@@ -84,7 +84,7 @@ export function niceStep(span) {
 export function askQuestion(st, q, now) {
   if (!q || typeof q !== 'object') return false;
   const input = ['tap', 'type', 'hand', 'dial'].includes(q.input) ? q.input : null; if (!input) return false;
-  const o = { no: 0, input, text: clean(q.text, 400), open: true, at: now, answers: {} };
+  const o = { no: 0, input, text: clean(q.text, 400), open: true, at: now, answers: {}, fast: !!q.fast && input !== 'dial' };
   if (input === 'tap') {
     o.options = (Array.isArray(q.options) ? q.options : []).slice(0, 6).map(x => clean(x, 80));
     if (o.options.filter(x => x).length < 2) return false;
@@ -174,7 +174,7 @@ export function viewForPlayer(st, dev) {
     t: 'state', me, kind: st.kind || 'quiz', drop: me ? dropInfo(st, me) : null, game: st.game ? { title: st.game.title, leader: nameOf(st, st.leader), mine: !!me && me === st.leader, quiz: st.game.quiz !== false } : null, prep: st.prep && !st.game ? { title: st.prep.title, quiz: st.prep.quiz, mine: !!me && me === st.prep.rid } : null,
     roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id], mine: r.id === me })),
     round: { no: R.no, open: R.open, mine, answering: ans.map(i => nameOf(st, i)), anyBuzz: R.buzzes.length > 0 },
-    q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, options: st.q.options || null, est: st.q.est || null, open: st.q.open, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
+    q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, options: st.q.options || null, est: st.q.est || null, open: st.q.open, fast: !!st.q.fast, pos: me && st.q.answers[me] ? 1 + Object.keys(st.q.answers).filter(i => st.q.answers[i].t < st.q.answers[me].t).length : null, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
   };
 }
 
@@ -185,7 +185,7 @@ export function viewForHost(st, online, hand) {
     t: 'host', kind: st.kind || 'quiz', result: st.result || null, leader: st.leader || null, game: st.game || null, prep: st.prep || null, round: { no: R.no, open: R.open },
     roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id] && !(st.leader && r.id === st.leader), lead: !!st.leader && r.id === st.leader, online: online ? online.has(st.claims[r.id]) : false, guest: !!r.guest })),
     buzzes: R.buzzes.map((b, i) => ({ id: b.id, name: nameOf(st, b.id), dt: Math.round(b.t - t0), rtt: b.rtt, rank: gs.find(g => g.ids.includes(b.id)).start + 1, answering: ans.has(b.id), wrong: wrong.has(b.id) })),
-    q: st.q ? { no: st.q.no, input: st.q.input, open: st.q.open, est: st.q.est || null,
+    q: st.q ? { no: st.q.no, input: st.q.input, open: st.q.open, fast: !!st.q.fast, est: st.q.est || null,
       answers: Object.keys(st.q.answers).map(id => { const a = st.q.answers[id]; return { id, name: nameOf(st, id), v: a.hand ? ((hand && hand[id]) || null) : a.v, t: a.t }; }).sort((x, y) => x.t - y.t) } : null,
   };
 }
