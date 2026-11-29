@@ -1090,12 +1090,15 @@ function viewQuizRun(id) {
   if (QZ.id !== id) qzLoad(id);
   const d = QZ.d, n = z.questions.length;
   setTimeout(() => { if (BZ.code && !BZ.ws && BZ.status !== 'connecting') bzConnect(); else if (BZ.ws) { bzSendRoster(); qzStageSync(); } }, 0);
-  const tabs = `<div class="qtabs">${QTABS.map(([k, ic, l]) => `<button class="${d.tab === k ? 'on' : ''}" onclick="qzTab('${k}')"><span>${ic}</span><small>${l}</small></button>`).join('')}</div>`;
+  const free = !!(z.from && z.from.free);
+  if (free && !['buzz', 'pts', 'time', 'stage', 'ende'].includes(d.tab)) d.tab = 'buzz';
+  const tabs = `<div class="qtabs">${(free ? QTABS.filter(t => ['buzz', 'pts', 'time', 'stage'].includes(t[0])).concat([['ende', '<span style="font-size:17px">🏁</span>', 'Ende']]) : QTABS).map(([k, ic, l]) => `<button class="${d.tab === k ? 'on' : ''}" onclick="qzTab('${k}')"><span>${ic}</span><small>${l}</small></button>`).join('')}</div>`;
   let bk = '#/quiz/' + z.id, bl = z.name;
   try { const b = sessionStorage.getItem('spieleolympiade.qback.' + z.id); if (b && b !== location.hash) { bk = b; bl = b === '#/' || b === '#' ? 'Start' : b.startsWith('#/o/') ? 'Zurück zum Spiel' : b.startsWith('#/spontan') ? 'Spontanquiz' : b === '#/quiz' ? 'Quiz-Sammlung' : b.startsWith('#/quiz/') ? (getQuiz(b.split('/')[2]) || z).name : 'Zurück'; } } catch (e) {}
   const head = `<a class="back" href="${esc(bk)}">‹ ${esc(bl)}</a>`;
   let body = '';
-  if (!n) body = '<div class="empty">Dieses Quiz hat noch keine Fragen.</div>';
+  if (!n && !free) body = '<div class="empty">Dieses Quiz hat noch keine Fragen.</div>';
+  else if (d.tab === 'ende') body = `<div class="card"><h3 style="margin-top:0">Fertig mit den Hilfsmitteln?</h3><p class="muted" style="margin:0 0 10px">Dann gibst du die Steuerung zurück. Das iPad wechselt wieder in die Verwaltung.</p><button style="width:100%" onclick="qzFreeEnd()">Steuerung zurückgeben</button></div><div class="mlab">Ergebnis auf das Treppchen</div>${BZ.leader ? qzTakeCard(qzRank()) : ''}`;
   else if (d.tab === 'ueber') {
     if (d.done) {
       const rk = qzRank();
@@ -1121,6 +1124,10 @@ function viewQuizRun(id) {
   return `${head}<div style="position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0">${tabs}</div>${body}`;
 }
 /* --- Aktionen --- */
+async function qzFreeEnd() {
+  if (!await ask({ icon: '🏁', title: 'Steuerung zurückgeben?', text: 'Das Spiel ist damit beendet und das iPad kehrt zur Verwaltung zurück. Punkte werden nicht aufs Treppchen übernommen.', ok: 'Zurückgeben', cancel: 'Noch nicht' })) return;
+  if (!bzSend({ t: 'gameend' })) toast('Keine Verbindung. Versuche es noch einmal.');
+}
 function qzTab(k) { QZ.d.tab = k; qzSave(); rr(); }
 function qzGo(i) { QZ.d.idx = i; QZ.d.done = false; QZ.d.tab = 'ueber'; qzSave(); qzReset(); rr(); }
 function qzReset() { if (BZ.ws) { bzSend({ t: 'reset' }); bzSend({ t: 'lock' }); if (QZ.d.sent) bzSend({ t: 'qclear' }); } QZ.d.sent = null; QZ.d.rev = null; QZ.d.stg = { fr: false, sol: false }; }
@@ -1320,7 +1327,14 @@ function qzPress() {
 function qzStg(k) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg[k] = !QZ.d.stg[k]; if (k === 'fr' && QZ.d.stg.fr) { QZ.d.stg.fxAt = Date.now(); QZ.d.stg.fxDone = false; } if (k === 'sol' && QZ.d.stg.sol) QZ.d.stg.fr = true; qzSave(); rr(); }
 /* --- Inhalt, den die Bühne bekommt (nur, was freigegeben ist) --- */
 function qzStagePayload() {
-  const z = getQuiz(QZ.id); if (!z || !z.questions.length) return null;
+  const z = getQuiz(QZ.id); if (!z) return null;
+  if (!z.questions.length && !(z.from && z.from.free)) return null;
+  if (!z.questions.length) {
+    const L0 = stl(z.id), v0 = BZ.view, A0 = z.account;
+    const o0 = { v: 1, free: true, title: (BZ.leader && v0 && v0.game && v0.game.title) || 'Hilfsmittel', leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: 0, n: 0, done: false, layout: { items: stVis(L0).map(f => ({ f })) }, big: false, q: null, buzz: { mode: 'buzz', open: !!(v0 && v0.round.open), order: (v0 ? v0.buzzes : []).map(b => ({ rank: b.rank, name: b.name, ans: b.answering, wrong: b.wrong })) }, pts: qzRank().map(x => ({ name: x.name, p: x.p, k: A0.on ? qzKonto(x.id) : null })), acc: !!A0.on };
+    const g0 = QZ.d.stg || {}; if (g0.pressAt && Date.now() - g0.pressAt < 10000) o0.press = g0.pressAt;
+    return o0;
+  }
   if (BZ.leader && BZ.view && BZ.view.leader && QZ.d.leader !== BZ.view.leader) { QZ.d.leader = BZ.view.leader; qzSave(); }
   const i = Math.min(QZ.d.idx, z.questions.length - 1), q = z.questions[i], L = stl(z.id), g = QZ.d.stg || {}, v = BZ.view, A = z.account;
   const o = { v: 1, title: (BZ.leader && BZ.view && BZ.view.game && BZ.view.game.title) || z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: i + 1, n: z.questions.length, done: !!QZ.d.done, layout: { items: stVis(L).map(f => ({ f })) }, big: !!g.big, q: null, buzz: null, pts: [], acc: !!A.on };
@@ -1378,7 +1392,7 @@ function viewStage(code, srv) {
 }
 let SOS_T = null;
 function stSosDown() { clearTimeout(SOS_T); SOS_T = setTimeout(async () => {
-  if (await ask({ icon: '⚠️', title: 'Notfall', text: 'Zur Verwaltung wechseln? Das Spiel läuft weiter, du kannst es dort beenden.', ok: 'Zur Verwaltung', cancel: 'Weiter im Spiel' })) { let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); sessionStorage.removeItem('spieleolympiade.stageback'); } catch (e) {} if (b) location.hash = b; }
+  if (await ask({ icon: '⚠️', title: 'Notfall', text: 'Spiel beenden und zur Verwaltung wechseln? Die Steuerung kommt zurück aufs iPad.', ok: 'Zur Verwaltung', cancel: 'Weiter im Spiel' })) { try { if (STG.code && OH.code === STG.code && OH.view && OH.view.game) olyGameEnd(); } catch (e) {} let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); sessionStorage.removeItem('spieleolympiade.stageback'); } catch (e) {} if (b) location.hash = b; }
 }, 900); }
 function stSosUp() { clearTimeout(SOS_T); }
 function stgStart(code, srv) {
@@ -1475,11 +1489,11 @@ function stgPaint() {
   if (hasImg && S.q.options) items = items.filter(f => f !== 'total');
   const cells = items.map(f => stgField(f, S, f === 'timer' || (kind === 'none' && (f === 'points' || f === 'total')) || (kind === 'land' && f !== 'buzzer') || (kind === 'port' && f === 'total') ? 's' : 'm'));
   if (S.press && performance.now() - (STG.press0 || 0) < 10000 && !S.done) { const k = cells.length > 1 ? cells.length - 1 : 0; cells[k] = `<div class="stgf press"><div class="stgh">Zeit</div><div class="pressT stgtime">10</div></div>`; }
-  const qh = S.done ? '' : `<div class="ly-q">${S.q ? stgQuestion(S) : stgWaitQ(S)}</div>`;
+  const qh = S.done || S.free ? '' : `<div class="ly-q">${S.q ? stgQuestion(S) : stgWaitQ(S)}</div>`;
   const fx = hasImg && S.q.fx && !S.big ? S.q.fx : hasImg ? S.q.fx : null;
   const img = hasImg ? (fx && fx.mode === 'pixel' ? '<div class="fxw"><canvas></canvas></div>' : fx ? `<div class="fxw"><img src="${STG.img}" alt=""></div>` : `<img src="${STG.img}" alt="">`) : '';
-  const main = S.done ? `<div class="ly"><div class="ly-row full">${cells.map(c => `<div class="ly-c">${c}</div>`).join('')}</div></div>` : stBuild(kind, cells, qh, img, ar, !!S.big);
-  el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : ''}</span></div>
+  const main = S.done || S.free ? `<div class="ly"><div class="ly-row full">${cells.map(c => `<div class="ly-c">${c}</div>`).join('')}</div></div>` : stBuild(kind, cells, qh, img, ar, !!S.big);
+  el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.free ? '' : S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : ''}</span></div>
   <div class="stgmain">${main}</div>`;
   stgTick(); stgFx();
 }
