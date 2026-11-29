@@ -380,6 +380,12 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .ly-q{flex:1;display:flex;min-height:0}.ly-q>*{flex:1}.ly-port .ly-q{flex:0 0 30%}
 .mnstage{--g:6px}.mnimg{background:#3b4486;border-radius:5px;color:#b9bfff;display:flex;align-items:center;justify-content:center;font-size:12px}.mnstage .ly-c .mnc{min-height:0}
 .ly.big .ly-side{flex:.5}.ly-side .ly-c:first-child{flex:1.7}
+.mnc{transition:transform .15s,opacity .15s,box-shadow .15s}
+.mnc.mn-src{opacity:.25;border-style:dotted}
+.mnc.mn-drop{background:#d9b45a;color:#2c2200;border-style:solid;transform:scale(1.04);box-shadow:0 0 0 3px rgba(217,180,90,.45)}
+.mnc.mn-ghost{background:#d9b45a;color:#2c2200;border-style:solid;box-shadow:0 10px 24px rgba(0,0,0,.45);opacity:.95;transition:none}
+.mnc.mn-pop{animation:mnpop .45s ease-out}
+@keyframes mnpop{0%{transform:scale(.8);box-shadow:0 0 0 0 rgba(217,180,90,.8)}60%{transform:scale(1.08)}100%{transform:scale(1);box-shadow:0 0 0 10px rgba(217,180,90,0)}}
 .stgq{flex:1;background:#151a3a;border:1px solid #2c3160;border-radius:2.4vmin;padding:2.4vmin 3vmin;display:flex;flex-direction:column;gap:1.8vmin;justify-content:center;align-items:center;text-align:center;overflow:hidden;min-height:0}
 .stgqt{font-size:5.4vmin;font-weight:600;line-height:1.3}
 .stgimg{max-width:100%;max-height:38vmin;object-fit:contain;border-radius:1.6vmin;flex:0 1 auto;min-height:0}
@@ -1218,9 +1224,10 @@ function stBuild(kind, cells, q, img, ar, big) {
 function stEditor(z) {
   ST_Z = z.id; const L = stl(z.id), vis = stVis(L), pv = ST_PREV;
   const chip = f => `<button class="qchip${L.hide[f] ? '' : ' on'}" onclick="stShow('${f}')">${L.hide[f] ? '' : '✓ '}${STG_NAMES[f]}</button>`;
-  const mc = f => `<div class="mnc" data-f="${f}" onpointerdown="stDragStart(event,'${f}')"><span class="grip">⠿</span>${STG_NAMES[f]}</div>`;
+  const mc = f => `<div class="mnc${ST_FLASH.includes(f) ? ' mn-pop' : ''}" data-f="${f}" onpointerdown="stDragStart(event,'${f}')"><span class="grip">⠿</span>${STG_NAMES[f]}</div>`;
   const kind = pv === 'none' ? 'none' : pv === 'land' ? 'land' : 'port';
   const view = stBuild(kind, vis.map(mc), '<div class="mnq ly-q">Frage</div>', '<div class="mnimg">Bild</div>', pv === 'none' ? 1 : ST_AR[pv]);
+  setTimeout(() => { ST_FLASH = []; }, 600);
   return `<div class="mlab">Was zeigt die Bühne?</div><div class="qchips">${L.order.map(chip).join('')}</div>
   <div class="mlab">Vorschau mit</div>${chipRow([['none', 'ohne Bild'], ['land', 'Querformat'], ['port', 'Hochformat'], ['sq', 'Quadrat']], pv, 'stPrev')}
   <div class="mnstage" style="margin-top:8px"><div class="mnbar">Spielleiter · Spielname</div>${view}</div>
@@ -1242,19 +1249,31 @@ function viewStageTab(z) {
   <div class="mlab">Timer auf der Bühne</div>
   <div class="qchips">${[30, 60, 90, 120].map(s => `<button class="qchip" onclick="stTimer(${s})">${s >= 120 ? s / 60 + ' min' : s + ' s'}</button>`).join('')}<button class="qchip" onclick="stTimer(0)">Stopp</button></div>`;
 }
-let STD = null;
+let STD = null, ST_FLASH = [];
 function stDragStart(e, f) {
-  STD = { f, x: e.clientX, y: e.clientY, moved: false };
-  const mv = ev => { if (Math.abs(ev.clientX - STD.x) + Math.abs(ev.clientY - STD.y) > 8) STD.moved = true; };
-  const up = ev => {
-    document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
-    const t = STD; STD = null;
-    if (t.moved) {
-      const el = document.elementFromPoint(ev.clientX, ev.clientY), c = el && el.closest && el.closest('[data-f]'), g = c ? c.dataset.f : null;
-      if (g && g !== t.f) { const L = stl(), i = L.order.indexOf(t.f), j = L.order.indexOf(g); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; stCommit(); } else rr();
+  const src = e.currentTarget; STD = { f, x: e.clientX, y: e.clientY, moved: false, ghost: null, over: null };
+  const target = ev => { const els = document.elementsFromPoint(ev.clientX, ev.clientY); for (const el of els) { const c = el.closest && el.closest('[data-f]'); if (c && c.dataset.f !== f) return c; } return null; };
+  const mv = ev => {
+    if (!STD.moved && Math.abs(ev.clientX - STD.x) + Math.abs(ev.clientY - STD.y) > 8) {
+      STD.moved = true; const r = src.getBoundingClientRect(), g = src.cloneNode(true);
+      g.className += ' mn-ghost'; g.style.cssText = `position:fixed;left:0;top:0;width:${r.width}px;height:${r.height}px;pointer-events:none;z-index:9999;margin:0`; g.removeAttribute('onpointerdown');
+      document.body.appendChild(g); STD.ghost = g; STD.dx = STD.x - r.left; STD.dy = STD.y - r.top; src.classList.add('mn-src');
+    }
+    if (STD.moved) {
+      STD.ghost.style.transform = `translate(${ev.clientX - STD.dx}px,${ev.clientY - STD.dy}px) scale(1.06) rotate(-2deg)`;
+      const t = target(ev); if (STD.over !== t) { if (STD.over) STD.over.classList.remove('mn-drop'); if (t) t.classList.add('mn-drop'); STD.over = t; }
     }
   };
-  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+  const up = ev => {
+    document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    const t = STD; STD = null;
+    if (t.ghost) t.ghost.remove();
+    if (t.moved) {
+      const c = t.over, g = c ? c.dataset.f : null;
+      if (g && g !== t.f) { const L = stl(), i = L.order.indexOf(t.f), j = L.order.indexOf(g); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; ST_FLASH = [t.f, g]; stCommit(); } else rr();
+    }
+  };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }
 function stPrev(v) { ST_PREV = v; rr(); }
 function stShow(f) { const L = stl(); if (L.hide[f]) delete L.hide[f]; else L.hide[f] = true; stCommit(); }
