@@ -363,6 +363,13 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .stgtime{font-family:'Archivo Black',system-ui,sans-serif;font-size:11vmin;margin:auto;color:#f6c84c;text-align:center}.stgtime.end{color:#ff6b7d;animation:stgb .6s steps(2) infinite}
 @keyframes stgb{50%{opacity:.25}}
 .stgf.total{grid-column:1/-1}
+.mnrow2{display:flex;gap:6px;flex:0 0 30%;min-height:0}.mnrow2.full{flex:1}.mnrow2.col{flex-direction:column;flex:1}.mnside{flex:1;display:flex;gap:6px;min-height:0}.mnside .mnq{flex:2}.mnside .mnrow2{flex:1}
+.mnrow2 .mnc{flex:1;min-width:0}
+.stgrow2{display:flex;gap:2vmin;min-height:0}.stgrow2.full{flex:1;flex-wrap:wrap}.stgc{display:flex;min-width:0;min-height:0}.stgc>.stgf{flex:1;min-width:0}
+.stgcols{flex:1;display:flex;gap:2vmin;min-height:0}.stgcols>.stgq{flex:2}.stgside{flex:1;display:flex;flex-direction:column;gap:2vmin;min-height:0}
+.stgf.sz-s{padding:1vmin 1.8vmin;gap:.4vmin;justify-content:center}.stgf.sz-s .stgtime{font-size:5vmin}.stgline{font-size:2.8vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stgline b{color:#7ee09a}
+.stgqrow{display:flex;gap:3vmin;align-items:center;width:100%;min-height:0}.stgimgl{max-width:38%;max-height:40vmin;object-fit:contain;border-radius:1.6vmin;flex:none}.stgqbody{flex:1;display:flex;flex-direction:column;gap:1.8vmin;align-items:center;text-align:center;min-width:0}
+.stgimg.big{max-height:52vmin}
 .stgq{flex:1;background:#151a3a;border:1px solid #2c3160;border-radius:2.4vmin;padding:2.4vmin 3vmin;display:flex;flex-direction:column;gap:1.8vmin;justify-content:center;align-items:center;text-align:center;overflow:hidden;min-height:0}
 .stgqt{font-size:5.4vmin;font-weight:600;line-height:1.3}
 .stgimg{max-width:100%;max-height:38vmin;object-fit:contain;border-radius:1.6vmin;flex:0 1 auto;min-height:0}
@@ -836,7 +843,8 @@ function viewQuizDetail(z) {
       <input inputmode="decimal" value="${esc(A.factor)}" oninput="qzNum('factor',this.value)">
       <p class="muted" id="qzEx" style="margin:10px 0 0">${exampleHtml(z)}</p>
     </div>
-  </div>${oyDropCard(z)}`;
+  </div>
+  <div class="mlab">Bühne</div><div class="card">${stEditor(z)}</div>${oyDropCard(z)}`;
 }
 /* --- Quiz geheim für die Olympiade hinterlegen --- */
 const DROP_CHARS = 5000000, DROP_PART = 50000;
@@ -868,7 +876,7 @@ function oyOnce(j, start, done) {
 async function oyDrop(id) {
   const z = getQuiz(id), j = oyJoined(); if (!z || !j) return;
   if (z.questions.length < 1) { toast('Das Quiz hat noch keine Fragen'); return; }
-  const payload = JSON.stringify({ v: 1, name: z.name, account: z.account, questions: z.questions });
+  const payload = JSON.stringify({ v: 1, name: z.name, account: z.account, questions: z.questions, stage: z.stage || null });
   if (payload.length > DROP_CHARS) { toast('Das Quiz ist zu groß (über 5 MB). Nimm kleinere Bilder.'); return; }
   const parts = []; for (let i = 0; i < payload.length; i += DROP_PART) parts.push(payload.slice(i, i + DROP_PART));
   toast('Lade hoch …');
@@ -1056,7 +1064,7 @@ function viewQuizRun(id) {
     } else {
       const i = Math.min(d.idx, n - 1), q = z.questions[i];
       const g = d.stg || {};
-      body = `${qzQuestionCard(q, i, n)}${BZ.code ? `<div class="tbtn sm" style="margin:10px 0 0"><button class="sec${g.fr ? ' shown' : ''}" onclick="qzStg('fr')">${TVICO} Frage ${g.fr ? 'verbergen' : 'zeigen'}</button><button class="sec${g.sol ? ' shown' : ''}" onclick="qzStg('sol')">${TVICO} Lösung ${g.sol ? 'verbergen' : 'zeigen'}</button></div>` : ''}<div id="qrLive">${qzLive()}</div>
+      body = `${qzQuestionCard(q, i, n)}${BZ.code ? `<div class="tbtn sm" style="margin:10px 0 0"><button class="sec${g.fr ? ' shown' : ''}" onclick="qzStg('fr')">${TVICO} Frage ${g.fr ? 'verbergen' : 'zeigen'}</button><button class="sec${g.sol ? ' shown' : ''}" onclick="qzStg('sol')">${TVICO} Lösung ${g.sol ? 'verbergen' : 'zeigen'}</button>${q.media && q.media.kind === 'image' ? `<button class="sec${g.big ? ' shown' : ''}" onclick="qzStg('big')">${TVICO} Bild ${g.big ? 'klein' : 'groß'}</button>` : ''}</div>` : ''}<div id="qrLive">${qzLive()}</div>
       <div class="tbtn sm" style="margin-top:14px"><button class="sec" ${i === 0 ? 'disabled' : ''} onclick="qzPrev()">‹ Zurück</button><button onclick="qzNext()">${i === n - 1 ? 'Quiz beenden' : 'Weiter ›'}</button></div>`;
     }
   } else if (d.tab === 'buzz') body = toolBuzzer(true);
@@ -1175,53 +1183,76 @@ function stl() {
   if (!db.stageLayouts[k]) db.stageLayouts[k] = JSON.parse(JSON.stringify(STG_DEF));
   return db.stageLayouts[k];
 }
-/* --- Spielleiter: Reiter Bühne --- */
+/* --- Bühnen-Aufbau (pro Quiz gespeichert) --- */
+let ST_Z = null, ST_SEL = null;
+const ST_SZ = { s: 'schmal', m: 'mittel', l: 'groß' };
+const ST_W = { s: 1, m: 1.7, l: 2.6 };
+const ST_TPL = [['A', 'A · Infos oben'], ['B', 'B · Infos unten'], ['C', 'C · Infos rechts']];
+function stNorm(o) {
+  const L = { tpl: 'A', order: ['buzzer', 'timer', 'points', 'total'], sz: { buzzer: 'm', timer: 's', points: 's', total: 's' }, hide: { total: true }, q: true };
+  if (!o) return L;
+  if (o.tpl) { Object.assign(L, o); return L; }
+  if (Array.isArray(o.order)) { L.order = o.order.slice(); L.hide = {}; L.order.forEach((f, i) => { if (i >= (o.n || 3)) L.hide[f] = true; }); L.q = o.q !== false; }
+  return L;
+}
+function stl(zid) {
+  const z = getQuiz(zid || ST_Z || (QZ && QZ.id)); if (!z) return stNorm(null);
+  if (!z.stage) z.stage = stNorm(db.stageLayouts && db.stageLayouts[(QZ && QZ.d && QZ.d.leader) || '_']);
+  return z.stage;
+}
+const stVis = L => L.order.filter(f => !L.hide[f]).slice(0, 4);
+function stCommit() { save(); try { if (QZ && QZ.d) qzSave(); } catch (e) {} rr(); }
+function stEditor(z) {
+  ST_Z = z.id; const L = stl(z.id), vis = stVis(L), hid = L.order.filter(f => L.hide[f]), szOf = f => L.sz[f] || 'm';
+  const mc = f => `<div class="mnc${ST_SEL === f ? ' sel' : ''}" data-f="${f}" style="flex:${ST_W[szOf(f)]}" onpointerdown="stDragStart(event,'${f}')"><span class="grip">⠿</span>${STG_NAMES[f]}<small>${ST_SZ[szOf(f)]}</small></div>`;
+  const row = `<div class="mnrow2${L.tpl === 'C' && L.q ? ' col' : ''}${L.q ? '' : ' full'}">${vis.map(mc).join('') || '<small style="color:#aab">Keine Felder</small>'}</div>`;
+  const q = '<div class="mnq">Frage (Bild links)</div>';
+  const body = !L.q ? row : L.tpl === 'B' ? q + row : L.tpl === 'C' ? `<div class="mnside">${q}${row}</div>` : row + q;
+  const selP = ST_SEL && L.order.includes(ST_SEL) ? `<div class="card" style="margin-top:8px"><b>${STG_NAMES[ST_SEL]}</b>
+    ${L.hide[ST_SEL] ? `<div class="row wrap" style="margin-top:6px"><button class="sec" onclick="stHide('${ST_SEL}',false)">Einblenden</button></div>` : `<div class="mlab" style="margin:8px 0 4px">Größe</div>${chipRow([['s', 'schmal'], ['m', 'mittel'], ['l', 'groß']], szOf(ST_SEL), 'stSize')}<div class="row wrap" style="margin-top:6px"><button class="sec" onclick="stHide('${ST_SEL}',true)">Ausblenden</button></div>`}</div>` : '<p class="muted" style="margin:8px 0 0">Feld antippen für Größe oder Ausblenden. Zum Verschieben ziehen.</p>';
+  return `<div class="mlab">Vorlage</div>${chipRow(ST_TPL, L.tpl, 'stTpl')}
+  <div class="b2" style="margin-top:8px">${chipRow([['1', 'Mit Frage'], ['0', 'Nur Felder']], L.q ? '1' : '0', 'stQ')}</div>
+  <div class="mlab">So sieht die Bühne aus</div>
+  <div class="mnstage"><div class="mnbar">Spielleiter · Spielname</div>${body}</div>
+  <div class="mnhid"><small>Ausgeblendet:</small> ${hid.map(f => `<div class="mnc${ST_SEL === f ? ' sel' : ''}" data-f="${f}" onpointerdown="stDragStart(event,'${f}')">${STG_NAMES[f]}</div>`).join('') || '<small>keins</small>'}</div>
+  ${selP}
+  <p class="muted" style="margin:8px 0 0">Ein Hinweisbild und die Frage zeigst du im Spiel selbst. Bei Platzmangel blendet die Bühne zuerst Gesamtstand, dann Punkte, dann Timer aus.</p>`;
+}
 function viewStageTab(z) {
-  const L = stl(), d = QZ.d;
+  const d = QZ.d;
   if (!BZ.code) return `<div class="card"><p style="margin-top:0">Für die Bühne brauchst du einen Raum. Das iPad tritt dem Raum wie ein Handy bei, zeigt aber nur, was du freigibst.</p><button class="sec" style="width:100%" onclick="bzCreate()">🔔 Raum öffnen</button></div>`;
   const players = sortedPlayers();
-  const mc = (f, i) => `<div class="mnc${d.stsel === i ? ' sel' : ''}${f === 'total' && L.q ? ' dim' : ''}" data-i="${i}" onpointerdown="stDragStart(event,${i})"><span class="grip">⠿</span>${STG_NAMES[f]}${f === 'total' && L.q ? '<small>nur ohne Frage</small>' : ''}</div>`;
-  const mini = `<div class="mnstage"><div class="mnbar">Spielleiter${d.leader ? ' · ' + esc(dispName(players.find(p => p.id === d.leader) || { id: d.leader })) : ''}</div><div class="mnrow n${L.n}${L.q ? '' : ' full'}">${L.order.slice(0, L.n).map((f, i) => mc(f, i)).join('')}</div>${L.q ? '<div class="mnq">Frage</div>' : ''}</div>
-  <div class="mnhid"><small>Versteckt:</small> ${L.order.slice(L.n).map((f, i) => mc(f, i + L.n)).join('') || '<small>keins</small>'}</div>`;
   return `<div class="card">
     <b>Bühne öffnen</b>
     <p class="muted" style="margin:6px 0 10px">Öffne diesen Link auf dem iPad im Querformat, oder scanne den Code. Dort erscheint nur, was du freigibst.</p>
     <div class="row wrap"><button class="sec" onclick="stToggleQr()">${d.stqr ? 'QR-Code ausblenden' : 'QR-Code anzeigen'}</button><button class="sec" onclick="stCopy()">Link kopieren</button></div>
     ${d.stqr ? `<div style="text-align:center;margin-top:12px"><div class="hq">${QR.svg(stageLink())}</div></div>` : ''}
   </div>
-  <div class="mlab">Wer leitet? (Einstellungen werden pro Spielleiter gemerkt)</div>
-  <div class="qchips"><button class="qchip${!d.leader ? ' on' : ''}" onclick="stLeader('')">Niemand</button>${players.map(p => `<button class="qchip${d.leader === p.id ? ' on' : ''}" onclick="stLeader('${p.id}')">${ava(p.id)}${esc(dispName(p))}</button>`).join('')}</div>
-  <div class="mlab">Aufteilung</div>
-  ${chipRow([['1', '1 Feld'], ['2', '2 Felder'], ['3', '3 Felder']], String(L.n), 'stN')}
-  <div class="b2" style="margin-top:8px">${chipRow([['1', 'Mit Frage unten'], ['0', 'Ohne Frage']], L.q ? '1' : '0', 'stQ')}</div>
-  <div class="mlab">So sieht die Bühne aus. Felder ziehen oder zwei antippen zum Tauschen.</div>
-  ${mini}
-  <p class="muted" style="margin:8px 0 0">Die Frage selbst zeigst du im Reiter Überblick mit „Frage zeigen“. Der Gesamtstand erscheint nur, wenn keine Frage zu sehen ist.</p>
+  ${BZ.leader ? '' : `<div class="mlab">Wer leitet?</div>
+  <div class="qchips"><button class="qchip${!d.leader ? ' on' : ''}" onclick="stLeader('')">Niemand</button>${players.map(p => `<button class="qchip${d.leader === p.id ? ' on' : ''}" onclick="stLeader('${p.id}')">${ava(p.id)}${esc(dispName(p))}</button>`).join('')}</div>`}
+  ${stEditor(z)}
   <div class="mlab">Timer auf der Bühne</div>
   <div class="qchips">${[30, 60, 90, 120].map(s => `<button class="qchip" onclick="stTimer(${s})">${s >= 120 ? s / 60 + ' min' : s + ' s'}</button>`).join('')}<button class="qchip" onclick="stTimer(0)">Stopp</button></div>`;
 }
-function stSwap(i) {
-  const L = stl(), d = QZ.d;
-  if (d.stsel == null) d.stsel = i; else { const j = d.stsel; d.stsel = null; if (j !== i) [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; save(); }
-  qzSave(); rr();
-}
 let STD = null;
-function stDragStart(e, i) {
-  STD = { i, x: e.clientX, y: e.clientY, moved: false };
+function stDragStart(e, f) {
+  STD = { f, x: e.clientX, y: e.clientY, moved: false };
   const mv = ev => { if (Math.abs(ev.clientX - STD.x) + Math.abs(ev.clientY - STD.y) > 8) STD.moved = true; };
   const up = ev => {
     document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
     const t = STD; STD = null;
     if (t.moved) {
-      const el = document.elementFromPoint(ev.clientX, ev.clientY), c = el && el.closest && el.closest('[data-i]'), j = c ? Number(c.dataset.i) : -1;
-      if (j >= 0 && j !== t.i) { const L = stl(); [L.order[t.i], L.order[j]] = [L.order[j], L.order[t.i]]; QZ.d.stsel = null; save(); qzSave(); rr(); } else rr();
-    } else stSwap(t.i);
+      const el = document.elementFromPoint(ev.clientX, ev.clientY), c = el && el.closest && el.closest('[data-f]'), g = c ? c.dataset.f : null;
+      if (g && g !== t.f) { const L = stl(), i = L.order.indexOf(t.f), j = L.order.indexOf(g); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; const h = !!L.hide[t.f]; L.hide[t.f] = !!L.hide[g]; L.hide[g] = h; ST_SEL = null; stCommit(); } else rr();
+    } else { ST_SEL = ST_SEL === t.f ? null : t.f; rr(); }
   };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
 }
-function stN(v) { stl().n = Number(v); save(); rr(); }
-function stQ(v) { stl().q = v === '1'; save(); rr(); }
-function stLeader(id) { QZ.d.leader = id; QZ.d.stsel = null; qzSave(); rr(); }
+function stTpl(v) { stl().tpl = v; stCommit(); }
+function stQ(v) { stl().q = v === '1'; stCommit(); }
+function stSize(v) { if (ST_SEL) { stl().sz[ST_SEL] = v; stCommit(); } }
+function stHide(f, h) { const L = stl(); if (h) L.hide[f] = true; else delete L.hide[f]; ST_SEL = null; stCommit(); }
+function stLeader(id) { QZ.d.leader = id; qzSave(); rr(); }
 function stToggleQr() { QZ.d.stqr = !QZ.d.stqr; qzSave(); rr(); }
 function stCopy() { try { navigator.clipboard.writeText(stageLink()); toast('Link kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } }
 function stTimer(s) { if (!bzSend(s ? { t: 'stimer', dur: s } : { t: 'stimer', stop: true })) toast('Keine Verbindung'); }
@@ -1229,8 +1260,9 @@ function qzStg(k) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg[k
 /* --- Inhalt, den die Bühne bekommt (nur, was freigegeben ist) --- */
 function qzStagePayload() {
   const z = getQuiz(QZ.id); if (!z || !z.questions.length) return null;
-  const i = Math.min(QZ.d.idx, z.questions.length - 1), q = z.questions[i], L = stl(), g = QZ.d.stg || {}, v = BZ.view, A = z.account;
-  const o = { v: 1, title: z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: i + 1, n: z.questions.length, done: !!QZ.d.done, layout: { n: L.n, order: L.order, q: L.q }, q: null, buzz: null, pts: [], acc: !!A.on };
+  if (BZ.leader && BZ.view && BZ.view.leader && QZ.d.leader !== BZ.view.leader) { QZ.d.leader = BZ.view.leader; qzSave(); }
+  const i = Math.min(QZ.d.idx, z.questions.length - 1), q = z.questions[i], L = stl(z.id), g = QZ.d.stg || {}, v = BZ.view, A = z.account;
+  const o = { v: 1, title: (BZ.leader && BZ.view && BZ.view.game && BZ.view.game.title) || z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: i + 1, n: z.questions.length, done: !!QZ.d.done, layout: { tpl: L.tpl, q: L.q, items: stVis(L).map(f => ({ f, sz: L.sz[f] || 'm' })) }, big: !!g.big, q: null, buzz: null, pts: [], acc: !!A.on };
   const claimed = v ? v.roster.filter(r => r.taken).length : 0;
   if (g.fr && !QZ.d.done) {
     const u = q.type === 'est' ? q.est.unit : '';
@@ -1279,7 +1311,7 @@ function qzStageSync() {
 const STG = { ws: null, code: '', srv: '', s: null, tm: null, img: null, stopped: true, retry: 0, rt: null, wl: null, tick: null, err: '' };
 function viewStage(code, srv) {
   setTimeout(() => { if (STG.code !== code || (!STG.ws && STG.stopped)) stgStart(code, srv); stgPaint(); }, 0);
-  let sos = ''; try { sos = sessionStorage.getItem('spieleolympiade.stageback') ? '<div id="stgSOS" style="position:fixed;right:0;bottom:0;width:72px;height:72px;z-index:50" onpointerdown="stSosDown()" onpointerup="stSosUp()" onpointerleave="stSosUp()" onpointercancel="stSosUp()"></div>' : ''; } catch (e) {}
+  let sos = ''; try { sos = sessionStorage.getItem('spieleolympiade.stageback') ? '<div id="stgSOS" style="position:fixed;right:6px;bottom:6px;width:64px;height:64px;z-index:50;border-radius:50%;border:2px solid rgba(255,255,255,.18);color:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;font-size:26px;touch-action:none;user-select:none;-webkit-user-select:none" onpointerdown="stSosDown()" onpointerup="stSosUp()" onpointerleave="stSosUp()" onpointercancel="stSosUp()">⚙</div>' : ''; } catch (e) {}
   return '<div id="stg"></div>' + sos;
 }
 let SOS_T = null;
@@ -1314,38 +1346,54 @@ function stgConnect() {
 }
 const stgTimeTxt = () => { if (!STG.tm) return '0:00'; const ms = Math.max(0, STG.tm.end - performance.now()), s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function stgTick() { document.querySelectorAll('.stgT').forEach(el => { el.textContent = stgTimeTxt(); el.classList.toggle('end', !!STG.tm && STG.tm.end - performance.now() <= 0); }); }
-function stgField(f, S) {
+function stgField(f, S, sz) {
+  sz = sz || 'm'; const sm = sz === 's';
   if (f === 'buzzer') {
     const B = S.buzz; let c = '';
     if (!B) c = '';
     else if (B.mode === 'buzz') c = B.order.length ? B.order.slice(0, 5).map((b, i) => `<div class="stgo${i === 0 ? ' first' : ''}${b.wrong ? ' wr' : ''}"><b>${b.rank}</b><span>${esc(b.name)}</span></div>`).join('') : `<div class="stgbig">${B.open ? 'Buzzer bereit' : 'Buzzer gesperrt'}</div>`;
-    else if (!B.sent) c = `<div class="stgbig">Gleich geht es los</div>`;
+    else if (!B.sent) c = `<div class="stgbig">Antworten kommen gleich</div>`;
     else if (B.res) c = B.res.map(r => `<div class="stgo${r.ok === true ? ' first' : r.ok === false ? ' wr' : ''}"><span>${esc(r.name)}</span><span style="margin-left:auto">${esc(r.txt)}${r.dev ? ` <small>(${esc(r.dev)} daneben)</small>` : ''}</span></div>`).join('');
     else c = `<div class="stgbig">${B.got} von ${B.total}</div><div class="stgsm">${B.open ? 'haben geantwortet' : 'Antworten gesperrt'}</div>`;
-    return `<div class="stgf"><div class="stgh">${B && B.mode === 'ans' ? 'Antworten' : 'Buzzer'}</div>${c}</div>`;
+    if (sm && B && B.mode === 'buzz') c = B.order.length ? `<div class="stgline"><b>1</b> ${esc(B.order[0].name)}${B.order.length > 1 ? ' · +' + (B.order.length - 1) : ''}</div>` : `<div class="stgline">${B.open ? 'bereit' : 'gesperrt'}</div>`;
+    return `<div class="stgf sz-${sz}"><div class="stgh">${B && B.mode === 'ans' ? 'Antworten' : 'Buzzer'}</div>${c}</div>`;
   }
-  if (f === 'timer') return `<div class="stgf"><div class="stgh">Timer</div><div class="stgT stgtime">${stgTimeTxt()}</div></div>`;
-  if (f === 'points') return `<div class="stgf"><div class="stgh">Punkte</div>${S.pts.slice(0, 8).map((x, i) => `<div class="stgo"><b>${i + 1}</b><span>${esc(x.name)}</span><span style="margin-left:auto">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div>`;
-  if (f === 'total') return `<div class="stgf total"><div class="stgh">Gesamtstand</div>${S.pts.map((x, i) => `<div class="stgo${i === 0 && x.p > 0 ? ' first' : ''}"><b>${i + 1}</b><span>${esc(x.name)}</span><span style="margin-left:auto">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div>`;
+  if (f === 'timer') return `<div class="stgf sz-${sz}"><div class="stgh">Timer</div><div class="stgT stgtime">${stgTimeTxt()}</div></div>`;
+  const line = a => a.slice(0, 6).map((x, i) => `${i + 1} ${esc(x.name)} ${x.k != null ? fmtp(x.k) : fmtp(x.p)}`).join(' · ') || 'Noch keine Punkte';
+  if (sm && (f === 'points' || f === 'total')) return `<div class="stgf sz-s"><div class="stgh">${f === 'points' ? 'Punkte' : 'Gesamtstand'}</div><div class="stgline">${line(S.pts)}</div></div>`;
+  if (f === 'points') return `<div class="stgf sz-${sz}"><div class="stgh">Punkte</div>${S.pts.slice(0, 8).map((x, i) => `<div class="stgo"><b>${i + 1}</b><span>${esc(x.name)}</span><span style="margin-left:auto">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div>`;
+  if (f === 'total') return `<div class="stgf sz-${sz}"><div class="stgh">Gesamtstand</div>${S.pts.map((x, i) => `<div class="stgo${i === 0 && x.p > 0 ? ' first' : ''}"><b>${i + 1}</b><span>${esc(x.name)}</span><span style="margin-left:auto">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div>`;
   return '';
 }
+const STG_WAIT_FIRST = ['Gleich geht es los', 'Gleich kommt die erste Frage', 'Macht euch bereit'];
+const STG_WAIT_NEXT = ['Gleich kommt die nächste Frage', 'Kurze Pause, gleich geht es weiter', 'Haltet euch bereit', 'Die nächste Frage naht', 'Gleich wird es spannend'];
+function stgWaitQ(S) {
+  const a = S.idx <= 1 ? STG_WAIT_FIRST : STG_WAIT_NEXT;
+  return `<div class="stgq"><div class="stgbig" style="color:#8b90bd">${a[(S.idx * 7 + 3) % a.length]}</div></div>`;
+}
 function stgQuestion(S) {
-  const Q = S.q; let h = `<div class="stgqt">${esc(Q.text)}</div>`;
-  if (Q.hasImg && STG.img) h += `<img class="stgimg" src="${STG.img}" alt="">`;
+  const Q = S.q, im = Q.hasImg && STG.img, left = im && !S.big; let h = `<div class="stgqt">${esc(Q.text)}</div>`;
+  if (im && !left) h = `<img class="stgimg big" src="${STG.img}" alt="">` + h;
   if (Q.options) h += `<div class="stgopts">${Q.options.map((o, i) => o ? `<div class="stgop${Q.sol && i === Q.solution ? ' ok' : ''}"><b>${'ABCDEF'[i]}</b>${esc(o)}</div>` : '').join('')}</div>`;
   if (Q.est) h += `<div class="stgsm">Schätze zwischen ${fmtn(Q.est.min)} und ${fmtn(Q.est.max)}${Q.est.unit ? ' ' + esc(Q.est.unit) : ''}</div>`;
   if (Q.sol && Q.type === 'text') h += `<div class="stgsol">${esc(Q.solution)}</div>`;
   if (Q.sol && Q.type === 'est') h += `<div class="stgsol">${fmtn(Q.solution)}${Q.est.unit ? ' ' + esc(Q.est.unit) : ''}</div>`;
+  if (left) return `<div class="stgq"><div class="stgqrow"><img class="stgimgl" src="${STG.img}" alt=""><div class="stgqbody">${h}</div></div></div>`;
   return `<div class="stgq">${h}</div>`;
 }
 function stgPaint() {
   const el = $('stg'); if (!el) return;
   const S = STG.s;
   if (!S) { el.innerHTML = `<div class="stgwait"><div>${STG.err ? esc(STG.err) : 'Warte auf den Spielleiter …'}</div><small>Raum ${esc(STG.code)}</small></div>`; return; }
-  const effQ = S.layout.q && !!S.q;
-  const fields = S.layout.order.filter(f => f !== 'total' || !effQ).slice(0, S.layout.n);
+  const Ly = S.layout, effQ = Ly.q && !S.done, items = Ly.items;
+  const wt = it => ({ s: 1, m: 1.7, l: 2.6 })[it.sz] || 1;
+  const hp = Math.max(0, ...items.map(it => ({ s: 14, m: 24, l: 34 })[it.sz] || 14));
+  const cell = it => `<div class="stgc" style="flex:${wt(it)}">${stgField(it.f, S, it.sz)}</div>`;
+  const qh = effQ ? (S.q ? stgQuestion(S) : stgWaitQ(S)) : '';
+  const row = items.length ? `<div class="stgrow2${effQ ? '' : ' full'}" style="${effQ ? 'flex:0 0 ' + hp + '%' : ''}">${items.map(cell).join('')}</div>` : '';
+  const main = !effQ ? row : Ly.tpl === 'B' ? qh + row : Ly.tpl === 'C' ? `<div class="stgcols">${qh}${items.length ? `<div class="stgside">${items.map(cell).join('')}</div>` : ''}</div>` : row + qh;
   el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : ''}</span></div>
-  <div class="stgmain"><div class="stgrow n${fields.length}${effQ ? '' : ' full'}">${fields.map(f => stgField(f, S)).join('')}</div>${effQ ? stgQuestion(S) : ''}</div>`;
+  <div class="stgmain">${main}</div>`;
   stgTick();
 }
 
@@ -2085,7 +2133,7 @@ function oyGotChunk(m) {
   delete OH.chunks[m.id];
   let z; try { z = JSON.parse(c.parts.join('')); } catch (e) { toast('Das Quiz konnte nicht gelesen werden'); return; }
   if (!z || !Array.isArray(z.questions) || !z.questions.length) { toast('Das Quiz ist leer'); return; }
-  const g = gOf(o, m.id), nz = { id: uid(), name: String(z.name || 'Quiz').slice(0, 60), account: z.account || defAccount(), questions: z.questions, created: Date.now(), hidden: true, from: { o: o.id, pid: m.id } };
+  const g = gOf(o, m.id), nz = { id: uid(), name: String(z.name || 'Quiz').slice(0, 60), account: z.account || defAccount(), questions: z.questions, stage: z.stage || null, created: Date.now(), hidden: true, from: { o: o.id, pid: m.id } };
   quizzes().push(nz); g.quizId = nz.id; ui.titleDraft = nz.name; save(); render(); toast('Quiz übernommen');
 }
 function oyUnuse(gid) { const o = cur(), g = gById(o, gid); if (!g) return; db.quizzes = quizzes().filter(x => x.id !== g.quizId); delete g.quizId; save(); render(); }
@@ -2148,7 +2196,7 @@ function oyLeadChunk(m) {
   let z; try { z = JSON.parse(txt); } catch (e) { toast('Das Quiz konnte nicht gelesen werden'); return; }
   if (!z || !Array.isArray(z.questions) || !z.questions.length) { toast('Das Quiz ist leer'); return; }
   const old = quizzes().find(q => q.from && q.from.lead === OY.code);
-  const nz = { id: old ? old.id : uid(), name: String(z.name || 'Quiz').slice(0, 60), account: z.account || defAccount(), questions: z.questions, created: Date.now(), hidden: true, from: { lead: OY.code } };
+  const nz = { id: old ? old.id : uid(), name: String(z.name || 'Quiz').slice(0, 60), account: z.account || defAccount(), questions: z.questions, stage: z.stage || null, created: Date.now(), hidden: true, from: { lead: OY.code } };
   if (old) Object.assign(old, nz); else quizzes().push(nz);
   save(); oyLeadGo(nz.id);
 }
