@@ -651,7 +651,9 @@ function render() {
   if (r.page !== 'buzz' && typeof PB !== 'undefined' && PB.ws) pbStop();
   if (r.page !== 'oly' && typeof OY !== 'undefined' && !OY.stopped) oyStop();
   if (r.page !== 'stage' && typeof STG !== 'undefined' && !STG.stopped) stgStop();
+  const ae = document.activeElement, keep = ae && ae.id && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') ? { id: ae.id, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
   $('app').innerHTML = r.o ? viewOlympiad(r.o, r.tab, r.sub) : viewPage(r);
+  if (keep) { const n = $(keep.id); if (n && n.tagName === (ae.tagName)) { if (keep.id === 'gtitle' && n.value !== keep.v) n.value = keep.v; try { n.focus({ preventScroll: true }); n.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
   if (r.o && r.tab === 'run') AudioKit.load();
 }
 window.addEventListener('hashchange', e => {
@@ -2464,7 +2466,7 @@ function runTitles(o) {
       <h2>Hallo ${esc(p.name)}! 👋</h2>
       <p class="muted">Gib den Titel deines Spiels ein. Er bleibt geheim, bis dein Spiel ausgelost wird. Die anderen sollen nicht mitlesen.</p>
       ${oyUseCard(p.id, g)}
-      <input id="gtitle" value="${esc(g.title || ui.titleDraft || '')}" placeholder="Titel deines Spiels" maxlength="60" autocomplete="off" onkeydown="if(event.key==='Enter')saveTitle('${p.id}')">
+      <input id="gtitle" value="${esc(g.title || ui.titleDraft || '')}" placeholder="Titel deines Spiels" maxlength="60" autocomplete="off" oninput="ui.titleDraft=this.value" onkeydown="if(event.key==='Enter')saveTitle('${p.id}')">
       <div class="row wrap" style="margin-top:12px"><button class="grow" onclick="saveTitle('${p.id}')">Speichern</button><button class="sec grow" onclick="cancelTitle()">Abbrechen</button></div>
       <div style="margin-top:16px"><button class="danger" onclick="postponeGame('${g.id}')">Mein Spiel ist heute nicht dabei</button></div>
     </div>`;
