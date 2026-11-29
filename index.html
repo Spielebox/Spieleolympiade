@@ -1088,17 +1088,18 @@ function viewQuizRun(id) {
   const z = getQuiz(id);
   if (!z) return `${mhead('Quiz')}<div class="empty">Dieses Quiz gibt es nicht mehr.</div>`;
   if (QZ.id !== id) qzLoad(id);
+  if (!BZ.code) { try { const sv = JSON.parse(sessionStorage.getItem('spieleolympiade.leader') || 'null'); if (sv && sv.id === id && sv.code) Object.assign(BZ, { code: sv.code, srv: sv.srv, leader: true, key: null, view: null, everOn: false, rosterKey: '', status: 'off', retry: 0, closing: false }); } catch (e) {} }
   const d = QZ.d, n = z.questions.length;
   setTimeout(() => { if (BZ.code && !BZ.ws && BZ.status !== 'connecting') bzConnect(); else if (BZ.ws) { bzSendRoster(); qzStageSync(); } }, 0);
   const free = !!(z.from && z.from.free);
-  if (free && !['buzz', 'pts', 'time', 'stage', 'ende'].includes(d.tab)) d.tab = 'buzz';
-  const tabs = `<div class="qtabs">${(free ? QTABS.filter(t => ['buzz', 'pts', 'time', 'stage'].includes(t[0])).concat([['ende', '<span style="font-size:17px">🏁</span>', 'Ende']]) : QTABS).map(([k, ic, l]) => `<button class="${d.tab === k ? 'on' : ''}" onclick="qzTab('${k}')"><span>${ic}</span><small>${l}</small></button>`).join('')}</div>`;
+  if (free && !['buzz', 'pts', 'time', 'stage', 'ende'].includes(d.tab)) d.tab = 'stage';
+  const tabs = `<div class="qtabs">${(free ? ['stage', 'buzz', 'pts', 'time'].map(k => QTABS.find(t => t[0] === k)).concat([['ende', '<span style="font-size:17px">🏁</span>', 'Ende']]) : QTABS).map(([k, ic, l]) => `<button class="${d.tab === k ? 'on' : ''}" onclick="qzTab('${k}')"><span>${ic}</span><small>${l}</small></button>`).join('')}</div>`;
   let bk = '#/quiz/' + z.id, bl = z.name;
   try { const b = sessionStorage.getItem('spieleolympiade.qback.' + z.id); if (b && b !== location.hash) { bk = b; bl = b === '#/' || b === '#' ? 'Start' : b.startsWith('#/o/') ? 'Zurück zum Spiel' : b.startsWith('#/spontan') ? 'Spontanquiz' : b === '#/quiz' ? 'Quiz-Sammlung' : b.startsWith('#/quiz/') ? (getQuiz(b.split('/')[2]) || z).name : 'Zurück'; } } catch (e) {}
   const head = `<a class="back" href="${esc(bk)}">‹ ${esc(bl)}</a>`;
   let body = '';
   if (!n && !free) body = '<div class="empty">Dieses Quiz hat noch keine Fragen.</div>';
-  else if (d.tab === 'ende') body = `<div class="card"><h3 style="margin-top:0">Fertig mit den Hilfsmitteln?</h3><p class="muted" style="margin:0 0 10px">Dann gibst du die Steuerung zurück. Das iPad wechselt wieder in die Verwaltung.</p><button style="width:100%" onclick="qzFreeEnd()">Steuerung zurückgeben</button></div><div class="mlab">Ergebnis auf das Treppchen</div>${BZ.leader ? qzTakeCard(qzRank()) : ''}`;
+  else if (d.tab === 'ende') body = `<div class="card"><h3 style="margin-top:0">Fertig mit den Werkzeugen?</h3><p class="muted" style="margin:0 0 10px">Dann gibst du die Steuerung zurück. Das iPad wechselt wieder in die Verwaltung.</p><button style="width:100%" onclick="qzFreeEnd()">Steuerung zurückgeben</button></div><div class="mlab">Ergebnis auf das Treppchen</div>${BZ.leader ? qzTakeCard(qzRank()) : ''}`;
   else if (d.tab === 'ueber') {
     if (d.done) {
       const rk = qzRank();
@@ -1128,6 +1129,7 @@ async function qzFreeEnd() {
   if (!await ask({ icon: '🏁', title: 'Steuerung zurückgeben?', text: 'Das Spiel ist damit beendet und das iPad kehrt zur Verwaltung zurück. Punkte werden nicht aufs Treppchen übernommen.', ok: 'Zurückgeben', cancel: 'Noch nicht' })) return;
   if (!bzSend({ t: 'gameend' })) toast('Keine Verbindung. Versuche es noch einmal.');
 }
+function qzShare(on) { if (!bzSend({ t: 'gshare', on: !!on })) toast('Keine Verbindung'); else setTimeout(qzStageSync, 300); }
 function qzTab(k) { QZ.d.tab = k; qzSave(); rr(); }
 function qzGo(i) { QZ.d.idx = i; QZ.d.done = false; QZ.d.tab = 'ueber'; qzSave(); qzReset(); rr(); }
 function qzReset() { if (BZ.ws) { bzSend({ t: 'reset' }); bzSend({ t: 'lock' }); if (QZ.d.sent) bzSend({ t: 'qclear' }); } QZ.d.sent = null; QZ.d.rev = null; QZ.d.stg = { fr: false, sol: false }; }
@@ -1269,6 +1271,7 @@ function viewStageTab(z) {
   const d = QZ.d;
   if (!BZ.code) return `<div class="card"><p style="margin-top:0">Für die Bühne brauchst du einen Raum. Das iPad tritt dem Raum wie ein Handy bei, zeigt aber nur, was du freigibst.</p><button class="sec" style="width:100%" onclick="bzCreate()">🔔 Raum öffnen</button></div>`;
   const players = sortedPlayers();
+  if (z.from && z.from.free) { const on = !!(BZ.view && BZ.view.game && BZ.view.game.share); return `<div class="card"><b>Auf dem iPad zeigen</b><p class="muted" style="margin:6px 0 10px">${on ? 'Das iPad zeigt gerade, was du unten einstellst.' : 'Das iPad bleibt in der Verwaltung. Punkte und Zeiten kannst du trotzdem auf diesem Handy führen.'}</p><button style="width:100%" class="${on ? 'sec' : ''}" onclick="qzShare(${on ? 'false' : 'true'})">${on ? 'Nicht mehr zeigen' : 'Auf dem iPad zeigen'}</button></div>${stEditor(z)}`; }
   return `<div class="card">
     <b>Bühne öffnen</b>
     <p class="muted" style="margin:6px 0 10px">Öffne diesen Link auf dem iPad im Querformat, oder scanne den Code. Dort erscheint nur, was du freigibst.</p>
@@ -1331,7 +1334,7 @@ function qzStagePayload() {
   if (!z.questions.length && !(z.from && z.from.free)) return null;
   if (!z.questions.length) {
     const L0 = stl(z.id), v0 = BZ.view, A0 = z.account;
-    const o0 = { v: 1, free: true, title: (BZ.leader && v0 && v0.game && v0.game.title) || 'Hilfsmittel', leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: 0, n: 0, done: false, layout: { items: stVis(L0).map(f => ({ f })) }, big: false, q: null, buzz: { mode: 'buzz', open: !!(v0 && v0.round.open), order: (v0 ? v0.buzzes : []).map(b => ({ rank: b.rank, name: b.name, ans: b.answering, wrong: b.wrong })) }, pts: qzRank().map(x => ({ name: x.name, p: x.p, k: A0.on ? qzKonto(x.id) : null })), acc: !!A0.on };
+    const o0 = { v: 1, free: true, title: (BZ.leader && v0 && v0.game && v0.game.title) || 'Werkzeuge', leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: 0, n: 0, done: false, layout: { items: stVis(L0).map(f => ({ f })) }, big: false, q: null, buzz: { mode: 'buzz', open: !!(v0 && v0.round.open), order: (v0 ? v0.buzzes : []).map(b => ({ rank: b.rank, name: b.name, ans: b.answering, wrong: b.wrong })) }, pts: qzRank().map(x => ({ name: x.name, p: x.p, k: A0.on ? qzKonto(x.id) : null })), acc: !!A0.on };
     const g0 = QZ.d.stg || {}; if (g0.pressAt && Date.now() - g0.pressAt < 10000) o0.press = g0.pressAt;
     return o0;
   }
@@ -1607,7 +1610,7 @@ const isBzRoute = () => { const r = route(); return (r.page === 'w' && r.sub ===
 const paintBz = () => { if (!isBzRoute()) return; const r = route(); const el = r.page === 'qrun' && QZ.d && QZ.d.tab === 'ueber' && $('qrLive'); if (el) { el.innerHTML = qzLive(); qzStageSync(); } else rr(); };
 function bzRoster() { return people().filter(x => !x.owner).map(x => { const pl = db.players.find(p => p.id === x.pid); return { id: x.key, name: x.name, emoji: (pl && pl.emoji) || '', color: (pl && pl.color) || '' }; }); }
 function bzSend(o) { if (BZ.ws && BZ.ws.readyState === 1) { BZ.ws.send(JSON.stringify(o)); return true; } return false; }
-function bzLeaderOff() { BZ.closing = true; try { BZ.ws && BZ.ws.close(); } catch (e) {} clearTimeout(BZ.t); Object.assign(BZ, { ws: null, code: null, srv: null, key: null, view: null, leader: false, status: 'off', retry: 0, rosterKey: '' }); }
+function bzLeaderOff() { try { sessionStorage.removeItem('spieleolympiade.leader'); } catch (e) {}  BZ.closing = true; try { BZ.ws && BZ.ws.close(); } catch (e) {} clearTimeout(BZ.t); Object.assign(BZ, { ws: null, code: null, srv: null, key: null, view: null, leader: false, status: 'off', retry: 0, rosterKey: '' }); }
 function bzSendRoster(force) { if (BZ.leader) return; const list = bzRoster(), k = JSON.stringify(list); if (force || k !== BZ.rosterKey) { if (bzSend({ t: 'roster', list })) BZ.rosterKey = k; } }
 function bzForget(msg) { BZ.closing = true; try { BZ.ws && BZ.ws.close(); } catch (e) {} clearTimeout(BZ.t); Object.assign(BZ, { ws: null, code: null, key: null, view: null, status: 'off', retry: 0, rosterKey: '', everOn: false, err: msg || '' }); lsSet(ROOM_KEY, null); }
 function bzConnect() {
@@ -2198,9 +2201,9 @@ function olyConnect(o) {
   let ws; try { ws = new WebSocket(wsBase(srvHost()) + '/room/' + o.room.code + '/ws'); } catch (e) { return; }
   OH.ws = ws;
   ws.onopen = () => { OH.status = 'on'; OH.prepKey = null; ws.send(JSON.stringify({ t: 'hello', role: 'host', key: o.room.key })); olySendRoster(o); olySync(o); olyPaint(); };
-  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'host') { const g0 = !!(OH.view && OH.view.game); if (m.result) oyTakeResult(m.result); OH.view = m; olyPaint(); olySync(cur());
-    if (!g0 && m.game && route().tab === 'run') { try { sessionStorage.setItem('spieleolympiade.stageback', location.hash); } catch (x) {} location.hash = '#/stage/' + OH.code + '/' + encodeURIComponent(srvHost()); }
-    else if (g0 && !m.game) { let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); } catch (x) {} if (b && route().page === 'stage') { sessionStorage.removeItem('spieleolympiade.stageback'); location.hash = b; } else if (route().tab === 'run') rr(); }
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'host') { const g0 = !!(OH.view && OH.view.game && OH.view.game.share !== false); const gm = !!(m.game && m.game.share !== false); if (m.result) oyTakeResult(m.result); OH.view = m; olyPaint(); olySync(cur());
+    if (!g0 && gm && route().tab === 'run') { try { sessionStorage.setItem('spieleolympiade.stageback', location.hash); } catch (x) {} location.hash = '#/stage/' + OH.code + '/' + encodeURIComponent(srvHost()); }
+    else if (g0 && !gm) { let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); } catch (x) {} if (b && route().page === 'stage') { sessionStorage.removeItem('spieleolympiade.stageback'); location.hash = b; } else if (route().tab === 'run') rr(); }
     else if (route().tab === 'run' && !!(m.prep) !== !!(g0 === null)) rr(); } else if (m.t === 'dropinfo') { OH.drop[m.id] = m; if (ui.titleFor === m.id) render(); } else if (m.t === 'dropdata') oyGotChunk(m); };
   ws.onclose = () => { if (OH.ws !== ws) return; const code0 = OH.code; OH.ws = null; OH.status = 'off'; OH.code = null; clearTimeout(OH.t); OH.t = setTimeout(() => { const c = db.olympiads.find(x => x.room && x.room.code === code0) || cur(); if (c && c.room) olyConnect(c); }, 2500); olyPaint(); };
 }
@@ -2293,6 +2296,7 @@ function oyBegin(mode, id) { OY.go = { mode, id }; if (!oySend({ t: 'leadstart' 
 function oyLeadFree() {
   let f = quizzes().find(q => q.from && q.from.free);
   if (!f) { f = { id: uid(), name: 'Freies Spiel', account: defAccount(), questions: [], created: Date.now(), hidden: true, from: { free: true } }; quizzes().push(f); save(); }
+  try { const all = JSON.parse(lsGet(QRUN_KEY, '{}')) || {}; delete all[f.id]; lsSet(QRUN_KEY, JSON.stringify(all)); } catch (e) {} QZ.id = null;
   oyLeadGo(f.id);
 }
 function oyLead() { toast('Hole dein Quiz …'); oySend({ t: 'dropmine' }); }
@@ -2312,6 +2316,7 @@ function oyLeadGo(id) {
   if (!getQuiz(id)) return;
   if (BZ.ws) { try { BZ.closing = true; BZ.ws.close(); } catch (e) {} BZ.ws = null; }
   Object.assign(BZ, { code: OY.code, srv: OY.srv, leader: true, key: null, view: null, everOn: false, rosterKey: '', status: 'off', retry: 0, closing: false });
+  try { sessionStorage.setItem('spieleolympiade.leader', JSON.stringify({ id, code: OY.code, srv: OY.srv })); } catch (e) {}
   location.hash = '#/quizrun/' + id; setTimeout(bzConnect, 50);
 }
 function oyClaim(id) { oySend({ t: 'claim', id }); }
@@ -2325,14 +2330,14 @@ function oyHtml() {
   try { if (me) lsSet(OLY_KEY, JSON.stringify({ code: OY.code, srv: OY.srv, name: me.name })); else lsSet(OLY_KEY, null); } catch (e) {}
   if (!me) return head + `<div class="mhead"><h2>Wer bist du?</h2></div><p class="muted">Tippe auf deinen Namen.</p>` + S.roster.map(r => r.taken ? `<div class="mrow" style="opacity:.45"><span class="grow">${esc(r.name)}</span><span class="muted">vergeben</span></div>` : `<button class="sec" style="width:100%;margin-bottom:6px;text-align:left" onclick="oyClaim('${r.id}')">${esc(r.name)}</button>`).join('') || '<div class="empty">Noch keine Namen eingetragen.</div>';
   if (S.prep && S.prep.mine && !S.game) return head + `<div class="mhead"><h2>Du bist dran, ${esc(me.name)}</h2></div>
-  <div class="card"><h3 style="margin-top:0">${esc(S.prep.title || 'Dein Spiel')}</h3><p class="muted" style="margin:0 0 10px">Die anderen sehen dein Spiel gleich auf der Bühne. ${S.prep.quiz ? 'Du steuerst es von diesem Handy.' : 'Wenn du Hilfsmittel brauchst, steuerst du sie von diesem Handy. Sonst läuft dein Spiel ohne Technik.'}</p>
-  <button style="width:100%" onclick="oyBegin('${S.prep.quiz ? 'quiz' : 'free'}')">${S.prep.quiz ? '▶ Spiel leiten' : 'Hilfsmittel nutzen'}</button>
-  ${S.prep.quiz ? `<p class="muted" style="text-align:center;margin:10px 0 0"><a href="#" onclick="OY.pick=!OY.pick;oyPaint();return false">Anderes Quiz von diesem Handy wählen</a> · <a href="#" onclick="oyBegin('free');return false">Ohne Quiz, nur Hilfsmittel</a></p>
+  <div class="card"><h3 style="margin-top:0">${esc(S.prep.title || 'Dein Spiel')}</h3><p class="muted" style="margin:0 0 10px">Die anderen sehen dein Spiel gleich auf der Bühne. ${S.prep.quiz ? 'Du steuerst es von diesem Handy.' : 'Wenn du Werkzeuge brauchst, steuerst du sie von diesem Handy. Sonst läuft dein Spiel ohne Technik.'}</p>
+  <button style="width:100%" onclick="oyBegin('${S.prep.quiz ? 'quiz' : 'free'}')">${S.prep.quiz ? '▶ Spiel leiten' : 'Werkzeuge nutzen'}</button>
+  ${S.prep.quiz ? `<p class="muted" style="text-align:center;margin:10px 0 0"><a href="#" onclick="OY.pick=!OY.pick;oyPaint();return false">Anderes Quiz von diesem Handy wählen</a> · <a href="#" onclick="oyBegin('free');return false">Ohne Quiz, nur Werkzeuge</a></p>
   ${OY.pick ? (quizzes().filter(x => !x.hidden && x.questions.length).map(x => `<button class="sec" style="width:100%;margin-top:6px;text-align:left" onclick="oyBegin('pick','${x.id}')">${esc(x.name)} · ${x.questions.length} Fragen</button>`).join('') || '<p class="muted">Du hast noch kein eigenes Quiz.</p>') : ''}` : ''}</div>`;
   if (S.game && S.game.mine) return head + `<div class="mhead"><h2>Du bist dran, ${esc(me.name)}</h2></div>
   <div class="card"><h3 style="margin-top:0">${esc(S.game.title || 'Dein Spiel')}</h3><p class="muted" style="margin:0 0 10px">Die anderen sehen dein Spiel jetzt auf der Bühne. Du steuerst es von diesem Handy.</p>
-  ${S.game.quiz === false ? `<button style="width:100%" onclick="oyLeadFree()">Hilfsmittel nutzen</button></div>` : `<button style="width:100%" onclick="oyLead()">▶ Spiel leiten</button>
-  <p class="muted" style="text-align:center;margin:10px 0 0"><a href="#" onclick="OY.pick=!OY.pick;oyPaint();return false">Anderes Quiz von diesem Handy wählen</a> · <a href="#" onclick="oyLeadFree();return false">Ohne Quiz, nur Hilfsmittel</a></p>
+  ${S.game.quiz === false ? `<button style="width:100%" onclick="oyLeadFree()">Werkzeuge nutzen</button></div>` : `<button style="width:100%" onclick="oyLead()">▶ Spiel leiten</button>
+  <p class="muted" style="text-align:center;margin:10px 0 0"><a href="#" onclick="OY.pick=!OY.pick;oyPaint();return false">Anderes Quiz von diesem Handy wählen</a> · <a href="#" onclick="oyLeadFree();return false">Ohne Quiz, nur Werkzeuge</a></p>
   ${OY.pick ? (quizzes().filter(x => !x.hidden && x.questions.length).map(x => `<button class="sec" style="width:100%;margin-top:6px;text-align:left" onclick="oyLeadGo('${x.id}')">${esc(x.name)} · ${x.questions.length} Fragen</button>`).join('') || '<p class="muted">Du hast noch kein eigenes Quiz.</p>') : ''}</div>`}`;
   return head + `<div class="mhead"><h2>Hallo ${esc(me.name)}</h2></div>
   <div class="card"><h3 style="margin-top:0">Bereite ein Spiel vor</h3><p class="muted" style="margin-top:0">Jeder leitet in dieser Olympiade genau ein Spiel. Dafür bekommst du in diesem Spiel keine Punkte.</p>
