@@ -125,6 +125,14 @@ export function gamePrep(st, rid, title, quiz) {
   st.prep = { rid, title: clean(title, 60), quiz: !!quiz }; return true;
 }
 export function leadStart(st, rid) { if (!st.prep || st.prep.rid !== rid) return false; const t = st.prep.title; st.prep = null; return gameStart(st, rid, t); }
+export function resultSet(st, rid, places) {
+  if (!st.game || st.leader !== rid || !Array.isArray(places)) return false;
+  if (places.includes(rid)) return false;
+  const p = [0, 1, 2].map(i => { const id = places[i]; return id && st.roster.some(r => r.id === id) ? String(id) : null; });
+  if (new Set(p.filter(Boolean)).size !== p.filter(Boolean).length) return false;
+  st.result = { title: st.game.title, places: p }; gameEnd(st); return true;
+}
+export function resultClear(st) { st.result = null; }
 export function gameEnd(st) { st.prep = null; st.leader = null; st.game = null; resetBuzz(st); clearQuestion(st); st.stage = null; st.stimer = null; }
 export const isLeader = (st, rid) => !!(rid && st.leader && st.leader === rid);
 
@@ -173,7 +181,7 @@ export function viewForHost(st, online, hand) {
   const R = st.round, ans = new Set(answering(st)), wrong = new Set(R.wrong), t0 = R.buzzes.length ? R.buzzes[0].t : 0;
   const gs = groups(st);
   return {
-    t: 'host', kind: st.kind || 'quiz', leader: st.leader || null, game: st.game || null, prep: st.prep || null, round: { no: R.no, open: R.open },
+    t: 'host', kind: st.kind || 'quiz', result: st.result || null, leader: st.leader || null, game: st.game || null, prep: st.prep || null, round: { no: R.no, open: R.open },
     roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id] && !(st.leader && r.id === st.leader), lead: !!st.leader && r.id === st.leader, online: online ? online.has(st.claims[r.id]) : false, guest: !!r.guest })),
     buzzes: R.buzzes.map((b, i) => ({ id: b.id, name: nameOf(st, b.id), dt: Math.round(b.t - t0), rtt: b.rtt, rank: gs.find(g => g.ids.includes(b.id)).start + 1, answering: ans.has(b.id), wrong: wrong.has(b.id) })),
     q: st.q ? { no: st.q.no, input: st.q.input, open: st.q.open, est: st.q.est || null,

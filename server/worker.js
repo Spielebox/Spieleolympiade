@@ -192,6 +192,7 @@ export class Room extends DurableObject {
         }
         case "dropclear": await this.dropClear(String(m.id)); changed = true; break;
         case "gamestart": { if (L.gameStart(this.st, String(m.id), m.title)) { await this.clearHand(); changed = true; } else this.send(ws, { t: "error", e: "game-bad" }); break; }
+        case "resultclear": { L.resultClear(this.st); changed = true; break; }
         case "gameprep": { if (L.gamePrep(this.st, m.id ? String(m.id) : null, m.title, m.quiz)) changed = true; break; }
         case "gameend": L.gameEnd(this.st); await this.clearHand(); changed = true; break;
         case "kick": delete this.st.claims[String(m.id)]; changed = true; break;
@@ -217,6 +218,7 @@ export class Room extends DurableObject {
           changed = r === "done"; if (r === "ok") await this.save();
           break;
         }
+        case "result": { const rid = L.ridOf(this.st, a.dev); if (rid && L.resultSet(this.st, rid, m.places)) { await this.clearHand(); changed = true; } break; }
         case "leadstart": { const rid = L.ridOf(this.st, a.dev); if (rid && L.leadStart(this.st, rid)) { await this.clearHand(); changed = true; } break; }
         case "dropmine": {
           const rid = L.ridOf(this.st, a.dev), inf = rid ? L.dropInfo(this.st, rid) : { has: false };

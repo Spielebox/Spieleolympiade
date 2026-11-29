@@ -107,3 +107,17 @@ console.log('LOGIC OK');
   L.gameEnd(sp); assert.equal(sp.prep, null);
   console.log('VORBEREITUNG OK');
 }
+
+{
+  const st = L.newState('k', 1000, 'oly');
+  L.setRoster(st, [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }]);
+  console.assert(L.gamePrep(st, 'a', 'Quiz', true), 'prep'); console.assert(L.leadStart(st, 'a'), 'start');
+  console.assert(!L.resultSet(st, 'b', ['b', 'c', 'd']), 'nur Leiter');
+  console.assert(!L.resultSet(st, 'a', ['a', 'c', 'd']), 'Leiter nicht in Plätzen');
+  console.assert(!L.resultSet(st, 'a', ['b', 'b', 'd']), 'doppelt');
+  console.assert(L.resultSet(st, 'a', ['b', null, 'd']), 'Ergebnis');
+  console.assert(st.game === null && st.result && st.result.places[0] === 'b' && st.result.places[1] === null && st.result.places[2] === 'd', 'Ergebnis gespeichert');
+  console.assert(L.viewForHost(st, new Set(), null).result.title === 'Quiz', 'Host sieht Ergebnis');
+  L.resultClear(st); console.assert(st.result === null, 'gelöscht');
+  console.log('ERGEBNIS OK');
+}
