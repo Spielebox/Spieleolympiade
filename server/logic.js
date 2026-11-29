@@ -115,7 +115,7 @@ export function submitAnswer(st, rid, v) {
 export function gameStart(st, rid, title, quiz) {
   if (!st.roster.some(r => r.id === rid)) return false;
   resetBuzz(st); clearQuestion(st);
-  st.leader = rid; st.game = { title: clean(title, 60), at: Date.now(), quiz: quiz !== false };
+  st.leader = rid; st.game = { title: clean(title, 60), at: Date.now(), quiz: quiz !== false, share: quiz !== false };
   return true;
 }
 export function gamePrep(st, rid, title, quiz) {
@@ -124,6 +124,7 @@ export function gamePrep(st, rid, title, quiz) {
   if (!st.roster.some(r => r.id === rid)) return false;
   st.prep = { rid, title: clean(title, 60), quiz: !!quiz }; return true;
 }
+export function gameShare(st, on) { if (!st.game) return false; st.game.share = !!on; return true; }
 export function leadStart(st, rid) { if (!st.prep || st.prep.rid !== rid) return false; const t = st.prep.title, q = st.prep.quiz; st.prep = null; return gameStart(st, rid, t, q); }
 export function resultSet(st, rid, places) {
   if (!st.game || st.leader !== rid || !Array.isArray(places)) return false;

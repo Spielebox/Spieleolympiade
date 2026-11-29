@@ -13,7 +13,7 @@ const rnd = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); ret
 const makeCode = () => Array.from(rnd(4), (b) => ALPHA[b % ALPHA.length]).join("");
 const makeKey = () => Array.from(rnd(16), (b) => b.toString(16).padStart(2, "0")).join("");
 const LIFETIME = 24 * 3600 * 1000;
-const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "gameend"]);
+const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "gameend", "gshare"]);
 const OLY_LIFETIME = 90 * 24 * 3600 * 1000;
 
 export default {
@@ -194,6 +194,7 @@ export class Room extends DurableObject {
         case "gamestart": { if (L.gameStart(this.st, String(m.id), m.title)) { await this.clearHand(); changed = true; } else this.send(ws, { t: "error", e: "game-bad" }); break; }
         case "resultclear": { L.resultClear(this.st); changed = true; break; }
         case "gameprep": { if (L.gamePrep(this.st, m.id ? String(m.id) : null, m.title, m.quiz)) changed = true; break; }
+        case "gshare": { if (L.gameShare(this.st, m.on)) changed = true; break; }
         case "gameend": L.gameEnd(this.st); await this.clearHand(); changed = true; break;
         case "kick": delete this.st.claims[String(m.id)]; changed = true; break;
         case "end": await this.alarm(); return;
