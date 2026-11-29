@@ -370,6 +370,16 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .stgf.sz-s{padding:1vmin 1.8vmin;gap:.4vmin;justify-content:center}.stgf.sz-s .stgtime{font-size:5vmin}.stgline{font-size:2.8vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stgline b{color:#7ee09a}
 .stgqrow{display:flex;gap:3vmin;align-items:center;width:100%;min-height:0}.stgimgl{max-width:38%;max-height:40vmin;object-fit:contain;border-radius:1.6vmin;flex:none}.stgqbody{flex:1;display:flex;flex-direction:column;gap:1.8vmin;align-items:center;text-align:center;min-width:0}
 .stgimg.big{max-height:52vmin}
+.ly{flex:1;display:flex;flex-direction:column;gap:var(--g,2vmin);min-height:0}
+.ly-row{display:flex;gap:var(--g,2vmin);flex:0 0 24%;min-height:0}.ly-row.full{flex:1}.ly-row>.ly-c{flex:1}
+.ly-top{display:flex;gap:var(--g,2vmin);flex:0 0 58%;min-height:0}.ly.big .ly-top{flex:0 0 76%}
+.ly-img{flex:none;height:100%;max-width:76%;display:flex;min-width:0;min-height:0}.ly-img>img,.ly-img>.mnimg{width:100%;height:100%;object-fit:contain;border-radius:1.4vmin}
+.ly-side,.ly-col{flex:1;display:flex;flex-direction:column;gap:var(--g,2vmin);min-width:0;min-height:0}
+.ly-port{flex-direction:row}.ly-port .ly-img{max-width:60%}
+.ly-c{flex:1;display:flex;min-width:0;min-height:0}.ly-c>*{flex:1;min-width:0}
+.ly-q{flex:1;display:flex;min-height:0}.ly-q>*{flex:1}.ly-port .ly-q{flex:0 0 30%}
+.mnstage{--g:6px}.mnimg{background:#3b4486;border-radius:5px;color:#b9bfff;display:flex;align-items:center;justify-content:center;font-size:12px}.mnstage .ly-c .mnc{min-height:0}
+.ly.big .ly-side{flex:.5}.ly-side .ly-c:first-child{flex:1.7}
 .stgq{flex:1;background:#151a3a;border:1px solid #2c3160;border-radius:2.4vmin;padding:2.4vmin 3vmin;display:flex;flex-direction:column;gap:1.8vmin;justify-content:center;align-items:center;text-align:center;overflow:hidden;min-height:0}
 .stgqt{font-size:5.4vmin;font-weight:600;line-height:1.3}
 .stgimg{max-width:100%;max-height:38vmin;object-fit:contain;border-radius:1.6vmin;flex:0 1 auto;min-height:0}
@@ -1184,15 +1194,11 @@ function stl() {
   return db.stageLayouts[k];
 }
 /* --- Bühnen-Aufbau (pro Quiz gespeichert) --- */
-let ST_Z = null, ST_SEL = null;
-const ST_SZ = { s: 'schmal', m: 'mittel', l: 'groß' };
-const ST_W = { s: 1, m: 1.7, l: 2.6 };
-const ST_TPL = [['A', 'A · Infos oben'], ['B', 'B · Infos unten'], ['C', 'C · Infos rechts']];
+let ST_Z = null, ST_PREV = 'port';
+const ST_AR = { none: 0, land: 16 / 9, port: 0.75, sq: 1 };
 function stNorm(o) {
-  const L = { tpl: 'A', order: ['buzzer', 'timer', 'points', 'total'], sz: { buzzer: 'm', timer: 's', points: 's', total: 's' }, hide: { total: true }, q: true };
-  if (!o) return L;
-  if (o.tpl) { Object.assign(L, o); return L; }
-  if (Array.isArray(o.order)) { L.order = o.order.slice(); L.hide = {}; L.order.forEach((f, i) => { if (i >= (o.n || 3)) L.hide[f] = true; }); L.q = o.q !== false; }
+  const L = { order: ['buzzer', 'timer', 'points', 'total'], hide: { total: true, timer: true } };
+  if (o && Array.isArray(o.order)) { L.order = o.order.slice(); L.hide = o.tpl ? Object.assign({}, o.hide) : (() => { const h = {}; o.order.forEach((f, i) => { if (i >= (o.n || 3)) h[f] = true; }); return h; })(); }
   return L;
 }
 function stl(zid) {
@@ -1202,21 +1208,23 @@ function stl(zid) {
 }
 const stVis = L => L.order.filter(f => !L.hide[f]).slice(0, 4);
 function stCommit() { save(); try { if (QZ && QZ.d) qzSave(); } catch (e) {} rr(); }
+/* gemeinsamer Aufbau für Bühne und Vorschau: kind = none | land | port */
+function stBuild(kind, cells, q, img, ar, big) {
+  const c = cells.map(x => `<div class="ly-c">${x}</div>`).join('');
+  if (kind === 'land') return `<div class="ly${big ? ' big' : ''}"><div class="ly-top"><div class="ly-img" style="aspect-ratio:${ar}">${img}</div><div class="ly-side">${c}</div></div>${q}</div>`;
+  if (kind === 'port') return `<div class="ly ly-port"><div class="ly-img" style="aspect-ratio:${ar}">${img}</div><div class="ly-col">${c}${q}</div></div>`;
+  return `<div class="ly"><div class="ly-row">${c}</div>${q}</div>`;
+}
 function stEditor(z) {
-  ST_Z = z.id; const L = stl(z.id), vis = stVis(L), hid = L.order.filter(f => L.hide[f]), szOf = f => L.sz[f] || 'm';
-  const mc = f => `<div class="mnc${ST_SEL === f ? ' sel' : ''}" data-f="${f}" style="flex:${ST_W[szOf(f)]}" onpointerdown="stDragStart(event,'${f}')"><span class="grip">⠿</span>${STG_NAMES[f]}<small>${ST_SZ[szOf(f)]}</small></div>`;
-  const row = `<div class="mnrow2${L.tpl === 'C' && L.q ? ' col' : ''}${L.q ? '' : ' full'}">${vis.map(mc).join('') || '<small style="color:#aab">Keine Felder</small>'}</div>`;
-  const q = '<div class="mnq">Frage (Bild links)</div>';
-  const body = !L.q ? row : L.tpl === 'B' ? q + row : L.tpl === 'C' ? `<div class="mnside">${q}${row}</div>` : row + q;
-  const selP = ST_SEL && L.order.includes(ST_SEL) ? `<div class="card" style="margin-top:8px"><b>${STG_NAMES[ST_SEL]}</b>
-    ${L.hide[ST_SEL] ? `<div class="row wrap" style="margin-top:6px"><button class="sec" onclick="stHide('${ST_SEL}',false)">Einblenden</button></div>` : `<div class="mlab" style="margin:8px 0 4px">Größe</div>${chipRow([['s', 'schmal'], ['m', 'mittel'], ['l', 'groß']], szOf(ST_SEL), 'stSize')}<div class="row wrap" style="margin-top:6px"><button class="sec" onclick="stHide('${ST_SEL}',true)">Ausblenden</button></div>`}</div>` : '<p class="muted" style="margin:8px 0 0">Feld antippen für Größe oder Ausblenden. Zum Verschieben ziehen.</p>';
-  return `<div class="mlab">Vorlage</div>${chipRow(ST_TPL, L.tpl, 'stTpl')}
-  <div class="b2" style="margin-top:8px">${chipRow([['1', 'Mit Frage'], ['0', 'Nur Felder']], L.q ? '1' : '0', 'stQ')}</div>
-  <div class="mlab">So sieht die Bühne aus</div>
-  <div class="mnstage"><div class="mnbar">Spielleiter · Spielname</div>${body}</div>
-  <div class="mnhid"><small>Ausgeblendet:</small> ${hid.map(f => `<div class="mnc${ST_SEL === f ? ' sel' : ''}" data-f="${f}" onpointerdown="stDragStart(event,'${f}')">${STG_NAMES[f]}</div>`).join('') || '<small>keins</small>'}</div>
-  ${selP}
-  <p class="muted" style="margin:8px 0 0">Ein Hinweisbild und die Frage zeigst du im Spiel selbst. Bei Platzmangel blendet die Bühne zuerst Gesamtstand, dann Punkte, dann Timer aus.</p>`;
+  ST_Z = z.id; const L = stl(z.id), vis = stVis(L), pv = ST_PREV;
+  const chip = f => `<button class="qchip${L.hide[f] ? '' : ' on'}" onclick="stShow('${f}')">${L.hide[f] ? '' : '✓ '}${STG_NAMES[f]}</button>`;
+  const mc = f => `<div class="mnc" data-f="${f}" onpointerdown="stDragStart(event,'${f}')"><span class="grip">⠿</span>${STG_NAMES[f]}</div>`;
+  const kind = pv === 'none' ? 'none' : pv === 'land' ? 'land' : 'port';
+  const view = stBuild(kind, vis.map(mc), '<div class="mnq ly-q">Frage</div>', '<div class="mnimg">Bild</div>', pv === 'none' ? 1 : ST_AR[pv]);
+  return `<div class="mlab">Was zeigt die Bühne?</div><div class="qchips">${L.order.map(chip).join('')}</div>
+  <div class="mlab">Vorschau mit</div>${chipRow([['none', 'ohne Bild'], ['land', 'Querformat'], ['port', 'Hochformat'], ['sq', 'Quadrat']], pv, 'stPrev')}
+  <div class="mnstage" style="margin-top:8px"><div class="mnbar">Spielleiter · Spielname</div>${view}</div>
+  <p class="muted" style="margin:8px 0 0">Die Anordnung passt sich dem Bildformat an. Felder ziehen ändert die Reihenfolge.</p>`;
 }
 function viewStageTab(z) {
   const d = QZ.d;
@@ -1243,15 +1251,13 @@ function stDragStart(e, f) {
     const t = STD; STD = null;
     if (t.moved) {
       const el = document.elementFromPoint(ev.clientX, ev.clientY), c = el && el.closest && el.closest('[data-f]'), g = c ? c.dataset.f : null;
-      if (g && g !== t.f) { const L = stl(), i = L.order.indexOf(t.f), j = L.order.indexOf(g); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; const h = !!L.hide[t.f]; L.hide[t.f] = !!L.hide[g]; L.hide[g] = h; ST_SEL = null; stCommit(); } else rr();
-    } else { ST_SEL = ST_SEL === t.f ? null : t.f; rr(); }
+      if (g && g !== t.f) { const L = stl(), i = L.order.indexOf(t.f), j = L.order.indexOf(g); [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; stCommit(); } else rr();
+    }
   };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
 }
-function stTpl(v) { stl().tpl = v; stCommit(); }
-function stQ(v) { stl().q = v === '1'; stCommit(); }
-function stSize(v) { if (ST_SEL) { stl().sz[ST_SEL] = v; stCommit(); } }
-function stHide(f, h) { const L = stl(); if (h) L.hide[f] = true; else delete L.hide[f]; ST_SEL = null; stCommit(); }
+function stPrev(v) { ST_PREV = v; rr(); }
+function stShow(f) { const L = stl(); if (L.hide[f]) delete L.hide[f]; else L.hide[f] = true; stCommit(); }
 function stLeader(id) { QZ.d.leader = id; qzSave(); rr(); }
 function stToggleQr() { QZ.d.stqr = !QZ.d.stqr; qzSave(); rr(); }
 function stCopy() { try { navigator.clipboard.writeText(stageLink()); toast('Link kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } }
@@ -1262,7 +1268,7 @@ function qzStagePayload() {
   const z = getQuiz(QZ.id); if (!z || !z.questions.length) return null;
   if (BZ.leader && BZ.view && BZ.view.leader && QZ.d.leader !== BZ.view.leader) { QZ.d.leader = BZ.view.leader; qzSave(); }
   const i = Math.min(QZ.d.idx, z.questions.length - 1), q = z.questions[i], L = stl(z.id), g = QZ.d.stg || {}, v = BZ.view, A = z.account;
-  const o = { v: 1, title: (BZ.leader && BZ.view && BZ.view.game && BZ.view.game.title) || z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: i + 1, n: z.questions.length, done: !!QZ.d.done, layout: { tpl: L.tpl, q: L.q, items: stVis(L).map(f => ({ f, sz: L.sz[f] || 'm' })) }, big: !!g.big, q: null, buzz: null, pts: [], acc: !!A.on };
+  const o = { v: 1, title: (BZ.leader && BZ.view && BZ.view.game && BZ.view.game.title) || z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: i + 1, n: z.questions.length, done: !!QZ.d.done, layout: { items: stVis(L).map(f => ({ f })) }, big: !!g.big, q: null, buzz: null, pts: [], acc: !!A.on };
   const claimed = v ? v.roster.filter(r => r.taken).length : 0;
   if (g.fr && !QZ.d.done) {
     const u = q.type === 'est' ? q.est.unit : '';
@@ -1372,26 +1378,26 @@ function stgWaitQ(S) {
   return `<div class="stgq"><div class="stgbig" style="color:#8b90bd">${a[(S.idx * 7 + 3) % a.length]}</div></div>`;
 }
 function stgQuestion(S) {
-  const Q = S.q, im = Q.hasImg && STG.img, left = im && !S.big; let h = `<div class="stgqt">${esc(Q.text)}</div>`;
-  if (im && !left) h = `<img class="stgimg big" src="${STG.img}" alt="">` + h;
+  const Q = S.q; let h = `<div class="stgqt">${esc(Q.text)}</div>`;
   if (Q.options) h += `<div class="stgopts">${Q.options.map((o, i) => o ? `<div class="stgop${Q.sol && i === Q.solution ? ' ok' : ''}"><b>${'ABCDEF'[i]}</b>${esc(o)}</div>` : '').join('')}</div>`;
   if (Q.est) h += `<div class="stgsm">Schätze zwischen ${fmtn(Q.est.min)} und ${fmtn(Q.est.max)}${Q.est.unit ? ' ' + esc(Q.est.unit) : ''}</div>`;
   if (Q.sol && Q.type === 'text') h += `<div class="stgsol">${esc(Q.solution)}</div>`;
   if (Q.sol && Q.type === 'est') h += `<div class="stgsol">${fmtn(Q.solution)}${Q.est.unit ? ' ' + esc(Q.est.unit) : ''}</div>`;
-  if (left) return `<div class="stgq"><div class="stgqrow"><img class="stgimgl" src="${STG.img}" alt=""><div class="stgqbody">${h}</div></div></div>`;
   return `<div class="stgq">${h}</div>`;
 }
 function stgPaint() {
   const el = $('stg'); if (!el) return;
   const S = STG.s;
   if (!S) { el.innerHTML = `<div class="stgwait"><div>${STG.err ? esc(STG.err) : 'Warte auf den Spielleiter …'}</div><small>Raum ${esc(STG.code)}</small></div>`; return; }
-  const Ly = S.layout, effQ = Ly.q && !S.done, items = Ly.items;
-  const wt = it => ({ s: 1, m: 1.7, l: 2.6 })[it.sz] || 1;
-  const hp = Math.max(0, ...items.map(it => ({ s: 14, m: 24, l: 34 })[it.sz] || 14));
-  const cell = it => `<div class="stgc" style="flex:${wt(it)}">${stgField(it.f, S, it.sz)}</div>`;
-  const qh = effQ ? (S.q ? stgQuestion(S) : stgWaitQ(S)) : '';
-  const row = items.length ? `<div class="stgrow2${effQ ? '' : ' full'}" style="${effQ ? 'flex:0 0 ' + hp + '%' : ''}">${items.map(cell).join('')}</div>` : '';
-  const main = !effQ ? row : Ly.tpl === 'B' ? qh + row : Ly.tpl === 'C' ? `<div class="stgcols">${qh}${items.length ? `<div class="stgside">${items.map(cell).join('')}</div>` : ''}</div>` : row + qh;
+  const Ly = S.layout, hasImg = !!(S.q && S.q.hasImg && STG.img && !S.done);
+  if (hasImg && STG.arSrc !== STG.img) { STG.arSrc = STG.img; const im = new Image(); im.onload = () => { STG.ar = im.naturalWidth / im.naturalHeight; stgPaint(); }; im.src = STG.img; }
+  const ar = STG.ar || 1.33, kind = !hasImg ? 'none' : ar < 1.2 ? 'port' : 'land';
+  let items = Ly.items.map(it => it.f);
+  if (hasImg && S.q.options) items = items.filter(f => f !== 'total');
+  const cells = items.map(f => stgField(f, S, f === 'timer' || (kind === 'none' && (f === 'points' || f === 'total')) || (kind === 'land' && f !== 'buzzer') || (kind === 'port' && f === 'total') ? 's' : 'm'));
+  const qh = S.done ? '' : `<div class="ly-q">${S.q ? stgQuestion(S) : stgWaitQ(S)}</div>`;
+  const img = hasImg ? `<img src="${STG.img}" alt="">` : '';
+  const main = S.done ? `<div class="ly"><div class="ly-row full">${cells.map(c => `<div class="ly-c">${c}</div>`).join('')}</div></div>` : stBuild(kind, cells, qh, img, ar, !!S.big);
   el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : ''}</span></div>
   <div class="stgmain">${main}</div>`;
   stgTick();
