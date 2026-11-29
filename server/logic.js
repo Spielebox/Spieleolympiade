@@ -112,10 +112,10 @@ export function submitAnswer(st, rid, v) {
 }
 
 /* ---- Spiel läuft: der Spielleiter bekommt die Steuerung ---- */
-export function gameStart(st, rid, title) {
+export function gameStart(st, rid, title, quiz) {
   if (!st.roster.some(r => r.id === rid)) return false;
   resetBuzz(st); clearQuestion(st);
-  st.leader = rid; st.game = { title: clean(title, 60), at: Date.now() };
+  st.leader = rid; st.game = { title: clean(title, 60), at: Date.now(), quiz: quiz !== false };
   return true;
 }
 export function gamePrep(st, rid, title, quiz) {
@@ -124,7 +124,7 @@ export function gamePrep(st, rid, title, quiz) {
   if (!st.roster.some(r => r.id === rid)) return false;
   st.prep = { rid, title: clean(title, 60), quiz: !!quiz }; return true;
 }
-export function leadStart(st, rid) { if (!st.prep || st.prep.rid !== rid) return false; const t = st.prep.title; st.prep = null; return gameStart(st, rid, t); }
+export function leadStart(st, rid) { if (!st.prep || st.prep.rid !== rid) return false; const t = st.prep.title, q = st.prep.quiz; st.prep = null; return gameStart(st, rid, t, q); }
 export function resultSet(st, rid, places) {
   if (!st.game || st.leader !== rid || !Array.isArray(places)) return false;
   if (places.includes(rid)) return false;
@@ -170,7 +170,7 @@ export function viewForPlayer(st, dev) {
     if (g) mine = { rank: g.start + 1, answering: ans.includes(me), wrong: R.wrong.includes(me) };
   }
   return {
-    t: 'state', me, kind: st.kind || 'quiz', drop: me ? dropInfo(st, me) : null, game: st.game ? { title: st.game.title, leader: nameOf(st, st.leader), mine: !!me && me === st.leader } : null, prep: st.prep && !st.game ? { title: st.prep.title, quiz: st.prep.quiz, mine: !!me && me === st.prep.rid } : null,
+    t: 'state', me, kind: st.kind || 'quiz', drop: me ? dropInfo(st, me) : null, game: st.game ? { title: st.game.title, leader: nameOf(st, st.leader), mine: !!me && me === st.leader, quiz: st.game.quiz !== false } : null, prep: st.prep && !st.game ? { title: st.prep.title, quiz: st.prep.quiz, mine: !!me && me === st.prep.rid } : null,
     roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id], mine: r.id === me })),
     round: { no: R.no, open: R.open, mine, answering: ans.map(i => nameOf(st, i)), anyBuzz: R.buzzes.length > 0 },
     q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, options: st.q.options || null, est: st.q.est || null, open: st.q.open, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
