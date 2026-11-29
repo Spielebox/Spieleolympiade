@@ -13,7 +13,7 @@ const rnd = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); ret
 const makeCode = () => Array.from(rnd(4), (b) => ALPHA[b % ALPHA.length]).join("");
 const makeKey = () => Array.from(rnd(16), (b) => b.toString(16).padStart(2, "0")).join("");
 const LIFETIME = 24 * 3600 * 1000;
-const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear"]);
+const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "gameend"]);
 const OLY_LIFETIME = 90 * 24 * 3600 * 1000;
 
 export default {
