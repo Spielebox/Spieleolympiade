@@ -379,7 +379,9 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .ly-c{flex:1;display:flex;min-width:0;min-height:0}.ly-c>*{flex:1;min-width:0}
 .ly-q{flex:1;display:flex;min-height:0}.ly-q>*{flex:1}.ly-port .ly-q{flex:0 0 30%}
 .mnstage{--g:6px}.mnimg{background:#3b4486;border-radius:5px;color:#b9bfff;display:flex;align-items:center;justify-content:center;font-size:12px}.mnstage .ly-c .mnc{min-height:0}
-.ly.big .ly-side{flex:.5}.ly-side .ly-c:first-child{flex:1.7}
+.ly.big .ly-side{flex:.5}
+.fxw{position:relative;overflow:hidden;width:100%;height:100%;border-radius:1.4vmin;background:#0b0d24}.fxw>img,.fxw>canvas{width:100%;height:100%;object-fit:contain;display:block}
+.stgf.press{background:#4a1a26;border-color:#d14b63;align-items:center;justify-content:center}.stgf.press .stgtime{color:#ffd0d8;font-size:14vmin;animation:none}.ly-side .ly-c:first-child{flex:1.7}
 .mnc{transition:transform .15s,opacity .15s,box-shadow .15s}
 .mnc.mn-src{opacity:.25;border-style:dotted}
 .mnc.mn-drop{background:#d9b45a;color:#2c2200;border-style:solid;transform:scale(1.04);box-shadow:0 0 0 3px rgba(217,180,90,.45)}
@@ -932,6 +934,8 @@ function viewQEdit(z, q) {
     <button class="qchip${hasM === 'none' ? ' on' : ''}" onclick="qMediaOff()">Keins</button>
   </div>
   ${m ? (m.kind === 'image' ? `<img src="${m.data}" alt="" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:10px;display:block">` : `<audio controls src="${m.data}" style="width:100%;margin-top:10px"></audio>`) : ''}
+  ${m && m.kind === 'image' ? `<div class="mlab">Verfremdung auf der Bühne</div>${chipRow([['off', 'Aus'], ['blur', 'Unscharf'], ['zoom', 'Hineingezoomt'], ['pixel', 'Grobpixelig']], (q.fx && q.fx.mode) || 'off', 'qFx')}
+  ${q.fx && q.fx.mode ? `<label>Sekunden bis zum Originalbild</label><input inputmode="numeric" value="${q.fx.dur || 12}" oninput="qFxDur(this.value)"><p class="muted" style="margin:6px 0 0">Das Bild beginnt so stark verfremdet, dass man kaum etwas erkennt, und wird in dieser Zeit klar. Es startet, wenn du die Frage auf der Bühne zeigst.</p>` : ''}` : ''}
   <div class="mlab">Antwort</div>
   ${ans}
   <div class="mlab">Antwort am Handy</div>
@@ -977,6 +981,8 @@ function qEst(k, v) { const q = curQ(); if (!q) return; q.est[k] = v; save(); qP
 function qCorrect(i) { const q = curQ(); if (!q) return; q.correct = i; save(); rr(); }
 function qType(t) { const q = curQ(); if (!q || q.type === t) return; q.type = t; q.input = QINPUT_DEF[t]; save(); rr(); }
 function qInput(v) { const q = curQ(); if (!q) return; q.input = v; save(); rr(); }
+function qFx(v) { const q = curQ(); if (!q) return; if (v === 'off') delete q.fx; else q.fx = { mode: v, dur: (q.fx && q.fx.dur) || 12 }; save(); rr(); }
+function qFxDur(v) { const q = curQ(); if (!q || !q.fx) return; const n = Math.round(Number(String(v).replace(',', '.'))); if (n >= 3 && n <= 120) { q.fx.dur = n; save(); } }
 function qMediaOff() { const q = curQ(); if (!q || !q.media) return; q.media = null; save(); rr(); }
 function qPick(kind) { const f = $('qFile'); f.accept = kind === 'image' ? 'image/*' : 'audio/*'; f.dataset.kind = kind; f.click(); }
 $('qFile').addEventListener('change', async e => {
@@ -1080,7 +1086,7 @@ function viewQuizRun(id) {
     } else {
       const i = Math.min(d.idx, n - 1), q = z.questions[i];
       const g = d.stg || {};
-      body = `${qzQuestionCard(q, i, n)}${BZ.code ? `<div class="tbtn sm" style="margin:10px 0 0"><button class="sec${g.fr ? ' shown' : ''}" onclick="qzStg('fr')">${TVICO} Frage ${g.fr ? 'verbergen' : 'zeigen'}</button><button class="sec${g.sol ? ' shown' : ''}" onclick="qzStg('sol')">${TVICO} Lösung ${g.sol ? 'verbergen' : 'zeigen'}</button>${q.media && q.media.kind === 'image' ? `<button class="sec${g.big ? ' shown' : ''}" onclick="qzStg('big')">${TVICO} Bild ${g.big ? 'klein' : 'groß'}</button>` : ''}</div>` : ''}<div id="qrLive">${qzLive()}</div>
+      body = `${qzQuestionCard(q, i, n)}${BZ.code ? `<div class="tbtn sm" style="margin:10px 0 0"><button class="sec${g.fr ? ' shown' : ''}" onclick="qzStg('fr')">${TVICO} Frage ${g.fr ? 'verbergen' : 'zeigen'}</button><button class="sec${g.sol ? ' shown' : ''}" onclick="qzStg('sol')">${TVICO} Lösung ${g.sol ? 'verbergen' : 'zeigen'}</button>${q.media && q.media.kind === 'image' ? `<button class="sec${g.big ? ' shown' : ''}" onclick="qzStg('big')">${TVICO} Bild ${g.big ? 'klein' : 'groß'}</button>` : ''}${q.fx && q.fx.mode && g.fr && !g.fxDone ? `<button class="sec" onclick="qzFxDone()">${TVICO} Bild auflösen</button>` : ''}<button class="sec" onclick="qzPress()">${TVICO} 10 s Druck</button></div>` : ''}<div id="qrLive">${qzLive()}</div>
       <div class="tbtn sm" style="margin-top:14px"><button class="sec" ${i === 0 ? 'disabled' : ''} onclick="qzPrev()">‹ Zurück</button><button onclick="qzNext()">${i === n - 1 ? 'Quiz beenden' : 'Weiter ›'}</button></div>`;
     }
   } else if (d.tab === 'buzz') body = toolBuzzer(true);
@@ -1281,7 +1287,18 @@ function stLeader(id) { QZ.d.leader = id; qzSave(); rr(); }
 function stToggleQr() { QZ.d.stqr = !QZ.d.stqr; qzSave(); rr(); }
 function stCopy() { try { navigator.clipboard.writeText(stageLink()); toast('Link kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } }
 function stTimer(s) { if (!bzSend(s ? { t: 'stimer', dur: s } : { t: 'stimer', stop: true })) toast('Keine Verbindung'); }
-function qzStg(k) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg[k] = !QZ.d.stg[k]; if (k === 'sol' && QZ.d.stg.sol) QZ.d.stg.fr = true; qzSave(); rr(); }
+function qzFxDone() { QZ.d.stg = QZ.d.stg || {}; QZ.d.stg.fxDone = true; qzSave(); rr(); }
+function qzPress() {
+  if (!BZ.code) { toast('Öffne zuerst die Bühne'); return; }
+  const at = Date.now(), idx = QZ.d.idx; QZ.d.stg = QZ.d.stg || {}; QZ.d.stg.pressAt = at; qzSave(); rr();
+  setTimeout(() => {
+    if (!QZ.d || QZ.d.idx !== idx || route().page !== 'qrun') return;
+    const v = BZ.view; if (!v) return;
+    if (v.q && v.q.open) bzSend({ t: 'qlock' }); else if (v.round && v.round.open) bzSend({ t: 'lock' });
+    rr();
+  }, 10000);
+}
+function qzStg(k) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg[k] = !QZ.d.stg[k]; if (k === 'fr' && QZ.d.stg.fr) { QZ.d.stg.fxAt = Date.now(); QZ.d.stg.fxDone = false; } if (k === 'sol' && QZ.d.stg.sol) QZ.d.stg.fr = true; qzSave(); rr(); }
 /* --- Inhalt, den die Bühne bekommt (nur, was freigegeben ist) --- */
 function qzStagePayload() {
   const z = getQuiz(QZ.id); if (!z || !z.questions.length) return null;
@@ -1291,8 +1308,9 @@ function qzStagePayload() {
   const claimed = v ? v.roster.filter(r => r.taken).length : 0;
   if (g.fr && !QZ.d.done) {
     const u = q.type === 'est' ? q.est.unit : '';
-    o.q = { text: q.text, type: q.type, options: q.type === 'mc' ? q.options : null, hasImg: !!(q.media && q.media.kind === 'image'), est: q.type === 'est' ? { min: numv(q.est.min), max: numv(q.est.max), unit: u } : null, sol: !!g.sol, solution: g.sol ? (q.type === 'text' ? q.answer : q.type === 'mc' ? q.correct : numv(q.est.value)) : null };
+    o.q = { fx: q.fx && q.fx.mode && q.media && q.media.kind === 'image' ? { mode: q.fx.mode, dur: q.fx.dur || 12, seq: g.fxAt || 0, done: !!g.fxDone } : null, text: q.text, type: q.type, options: q.type === 'mc' ? q.options : null, hasImg: !!(q.media && q.media.kind === 'image'), est: q.type === 'est' ? { min: numv(q.est.min), max: numv(q.est.max), unit: u } : null, sol: !!g.sol, solution: g.sol ? (q.type === 'text' ? q.answer : q.type === 'mc' ? q.correct : numv(q.est.value)) : null };
   }
+  if (g.pressAt && Date.now() - g.pressAt < 10000) o.press = g.pressAt;
   if (q.input === 'oral') o.buzz = { mode: 'buzz', open: !!(v && v.round.open), order: (v ? v.buzzes : []).map(b => ({ rank: b.rank, name: b.name, ans: b.answering, wrong: b.wrong })) };
   else {
     const V = QZ.d.sent === q.id && v && v.q;
@@ -1359,7 +1377,7 @@ function stgConnect() {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.t !== 'stage') return;
     if (m.keep) STG.img = m.img;
-    else { STG.s = m.s; STG.tm = m.tm ? { dur: m.tm.dur, end: performance.now() + (m.tm.dur * 1000 - m.tm.el) } : null; if ('img' in m) STG.img = m.img; }
+    else { STG.s = m.s; { const f = m.s && m.s.q && m.s.q.fx; if (f && STG.fxSeq !== f.seq) { STG.fxSeq = f.seq; STG.fx0 = performance.now(); } const pr = m.s && m.s.press; if (pr && STG.pressSeq !== pr) { STG.pressSeq = pr; STG.press0 = performance.now(); } } STG.tm = m.tm ? { dur: m.tm.dur, end: performance.now() + (m.tm.dur * 1000 - m.tm.el) } : null; if ('img' in m) STG.img = m.img; }
     stgPaint();
   };
   ws.onclose = () => {
@@ -1370,7 +1388,30 @@ function stgConnect() {
   };
 }
 const stgTimeTxt = () => { if (!STG.tm) return '0:00'; const ms = Math.max(0, STG.tm.end - performance.now()), s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-function stgTick() { document.querySelectorAll('.stgT').forEach(el => { el.textContent = stgTimeTxt(); el.classList.toggle('end', !!STG.tm && STG.tm.end - performance.now() <= 0); }); }
+function stgFx() {
+  cancelAnimationFrame(STG.fxRaf);
+  const S = STG.s, f = S && S.q && S.q.fx && !S.done && S.q ? S.q.fx : null, w = document.querySelector('.fxw');
+  if (!f || !w) return;
+  const p = f.done ? 1 : Math.min(1, (performance.now() - (STG.fx0 || 0)) / (f.dur * 1000)), k = Math.pow(1 - p, 2.2), el = w.firstChild;
+  if (f.mode === 'blur') el.style.filter = p >= 1 ? 'none' : `blur(${(w.clientWidth * 0.3 * k).toFixed(1)}px)`;
+  else if (f.mode === 'zoom') { const h = [...(S.q.text || '')].reduce((a, c) => a + c.charCodeAt(0), 0); el.style.transformOrigin = `${30 + h % 41}% ${30 + (h * 7) % 41}%`; el.style.transform = p >= 1 ? 'none' : `scale(${(1 + 9 * k).toFixed(2)})`; }
+  else if (el && el.tagName === 'CANVAS') {
+    if (!STG.fxImg || STG.fxImg.src !== STG.img) { const im = new Image(); im.onload = () => { STG.fxImg = im; }; im.src = STG.img; }
+    const im = STG.fxImg; if (!(im && im.complete && im.naturalWidth)) { STG.fxRaf = requestAnimationFrame(stgFx); return; }
+    {
+      const W = Math.max(40, w.clientWidth), H = Math.max(40, w.clientHeight), sc = Math.min(W / im.naturalWidth, H / im.naturalHeight), dw = Math.round(im.naturalWidth * sc), dh = Math.round(im.naturalHeight * sc);
+      el.width = W; el.height = H; const c = el.getContext('2d'); c.clearRect(0, 0, W, H);
+      const ox = Math.round((W - dw) / 2), oy = Math.round((H - dh) / 2);
+      if (p >= 1) { c.drawImage(im, ox, oy, dw, dh); } else {
+        const nb = Math.max(3, Math.round(3 + 200 * Math.pow(p, 2.2))), t = document.createElement('canvas'); t.width = nb; t.height = Math.max(2, Math.round(nb * im.naturalHeight / im.naturalWidth));
+        t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); c.imageSmoothingEnabled = false; c.drawImage(t, ox, oy, dw, dh);
+      }
+    }
+  }
+  if (p < 1) STG.fxRaf = requestAnimationFrame(stgFx);
+}
+function stgTick() {
+  document.querySelectorAll('.pressT').forEach(el => { const r = 10 - (performance.now() - (STG.press0 || 0)) / 1000; if (r <= 0) { if (STG.s) { STG.s.press = null; } stgPaint(); } else el.textContent = Math.ceil(r); }); document.querySelectorAll('.stgT').forEach(el => { el.textContent = stgTimeTxt(); el.classList.toggle('end', !!STG.tm && STG.tm.end - performance.now() <= 0); }); }
 function stgField(f, S, sz) {
   sz = sz || 'm'; const sm = sz === 's';
   if (f === 'buzzer') {
@@ -1414,12 +1455,14 @@ function stgPaint() {
   let items = Ly.items.map(it => it.f);
   if (hasImg && S.q.options) items = items.filter(f => f !== 'total');
   const cells = items.map(f => stgField(f, S, f === 'timer' || (kind === 'none' && (f === 'points' || f === 'total')) || (kind === 'land' && f !== 'buzzer') || (kind === 'port' && f === 'total') ? 's' : 'm'));
+  if (S.press && performance.now() - (STG.press0 || 0) < 10000 && !S.done) { const k = cells.length > 1 ? cells.length - 1 : 0; cells[k] = `<div class="stgf press"><div class="stgh">Zeit</div><div class="pressT stgtime">10</div></div>`; }
   const qh = S.done ? '' : `<div class="ly-q">${S.q ? stgQuestion(S) : stgWaitQ(S)}</div>`;
-  const img = hasImg ? `<img src="${STG.img}" alt="">` : '';
+  const fx = hasImg && S.q.fx && !S.big ? S.q.fx : hasImg ? S.q.fx : null;
+  const img = hasImg ? (fx && fx.mode === 'pixel' ? '<div class="fxw"><canvas></canvas></div>' : fx ? `<div class="fxw"><img src="${STG.img}" alt=""></div>` : `<img src="${STG.img}" alt="">`) : '';
   const main = S.done ? `<div class="ly"><div class="ly-row full">${cells.map(c => `<div class="ly-c">${c}</div>`).join('')}</div></div>` : stBuild(kind, cells, qh, img, ar, !!S.big);
   el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : ''}</span></div>
   <div class="stgmain">${main}</div>`;
-  stgTick();
+  stgTick(); stgFx();
 }
 
 
