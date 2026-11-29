@@ -1040,6 +1040,22 @@ function qzIds() {
 }
 const qzPts = id => QZ.d.scores[id] || 0;
 const fmtp = n => String(Math.round(n * 10) / 10).replace('.', ',');
+function qzPlaces(rk) {
+  const out = [], ties = [];
+  for (let k = 0; k < 3; k++) { const x = rk[k]; if (!x) { out.push(null); continue; } const same = rk.filter(r => r.p === x.p); if (same.length > 1) { out.push(null); if (!ties.some(t => t.names.join() === same.map(r => r.name).join())) ties.push({ place: k + 1, names: same.map(r => r.name) }); } else out.push(x.id); }
+  return { out, ties };
+}
+function qzTakeCard(rk) {
+  if (rk.length < 3) return '<div class="card"><p class="muted" style="margin:0">Für die Platzierung braucht es mindestens drei Spieler.</p></div>';
+  const { ties } = qzPlaces(rk);
+  if (ties.length) return `<div class="card"><p style="margin:0 0 6px"><b>Gleichstand</b> um Platz ${ties.map(t => t.place).join(' und ')}: ${ties.map(t => esc(t.names.join(' und '))).join('; ')}.</p><p class="muted" style="margin:0 0 10px">Es braucht ein Stechen. Gib dem Sieger im Reiter „Punkte“ einen Zusatzpunkt, dann geht es hier weiter.</p><button class="sec" style="width:100%" disabled>🏅 Platzierung übernehmen</button></div>`;
+  return '<div class="card"><button style="width:100%" onclick="qzTakePlaces()">🏅 Platzierung übernehmen</button><p class="muted" style="margin:8px 0 0;text-align:center">Das iPad zeigt dann das Treppchen zum Bestätigen.</p></div>';
+}
+async function qzTakePlaces() {
+  const { out, ties } = qzPlaces(qzRank()); if (ties.length || out.some(x => !x)) { toast('Erst den Gleichstand klären'); return; }
+  if (!await ask({ icon: '🏅', title: 'Platzierung übernehmen?', text: 'Dein Spiel ist damit beendet. Das iPad zeigt das Treppchen zum Bestätigen.', ok: 'Übernehmen', cancel: 'Noch nicht' })) return;
+  if (!bzSend({ t: 'result', places: out })) toast('Keine Verbindung. Versuche es noch einmal.');
+}
 function qzRank() { return qzIds().map(id => ({ id, name: qzName(id), p: qzPts(id) })).sort((a, b) => b.p - a.p || a.name.localeCompare(b.name, 'de')); }
 function bzOrder(v, open) {
   return v && v.buzzes.length ? v.buzzes.map(b => `<div class="bzo${b.answering ? ' ans' : ''}${b.wrong ? ' wr' : ''}"><span class="rk2">${b.rank}</span><span class="nm">${esc(b.name)}</span><span class="dt">${b.answering ? 'antwortet' : b.wrong ? 'falsch' : ''}${b.dt > 0 ? `<br>+${b.dt} ms` : ''}</span></div>`).join('')
@@ -1084,6 +1100,7 @@ function viewQuizRun(id) {
     if (d.done) {
       const rk = qzRank();
       body = `<div class="card"><h2 style="margin-top:0">🏆 Endstand</h2>${rk.length ? rk.map((x, i) => `<div class="bzo${i === 0 && x.p > 0 ? ' ans' : ''}"><span class="rk2">${i + 1}</span><span class="nm">${esc(x.name)}</span><span class="dt">${fmtp(x.p)}</span></div>`).join('') : '<div class="muted">Keine Punkte vergeben.</div>'}</div>
+      ${BZ.leader ? qzTakeCard(rk) : ''}
       <div class="tbtn sm" style="margin-top:12px"><button class="sec" onclick="qzBack()">‹ Zur letzten Frage</button><button class="sec" onclick="qzRestart()">Neu starten</button></div>`;
     } else {
       const i = Math.min(d.idx, n - 1), q = z.questions[i];
@@ -2167,11 +2184,11 @@ function olyConnect(o) {
   let ws; try { ws = new WebSocket(wsBase(srvHost()) + '/room/' + o.room.code + '/ws'); } catch (e) { return; }
   OH.ws = ws;
   ws.onopen = () => { OH.status = 'on'; OH.prepKey = null; ws.send(JSON.stringify({ t: 'hello', role: 'host', key: o.room.key })); olySendRoster(o); olySync(o); olyPaint(); };
-  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'host') { const g0 = !!(OH.view && OH.view.game); OH.view = m; olyPaint(); olySync(cur());
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'host') { const g0 = !!(OH.view && OH.view.game); if (m.result) oyTakeResult(m.result); OH.view = m; olyPaint(); olySync(cur());
     if (!g0 && m.game && route().tab === 'run') { try { sessionStorage.setItem('spieleolympiade.stageback', location.hash); } catch (x) {} location.hash = '#/stage/' + OH.code + '/' + encodeURIComponent(srvHost()); }
     else if (g0 && !m.game) { let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); } catch (x) {} if (b && route().page === 'stage') { sessionStorage.removeItem('spieleolympiade.stageback'); location.hash = b; } else if (route().tab === 'run') rr(); }
     else if (route().tab === 'run' && !!(m.prep) !== !!(g0 === null)) rr(); } else if (m.t === 'dropinfo') { OH.drop[m.id] = m; if (ui.titleFor === m.id) render(); } else if (m.t === 'dropdata') oyGotChunk(m); };
-  ws.onclose = () => { if (OH.ws !== ws) return; OH.ws = null; OH.status = 'off'; OH.code = null; clearTimeout(OH.t); OH.t = setTimeout(() => { const c = cur(); if (c && c.room) olyConnect(c); }, 2500); olyPaint(); };
+  ws.onclose = () => { if (OH.ws !== ws) return; const code0 = OH.code; OH.ws = null; OH.status = 'off'; OH.code = null; clearTimeout(OH.t); OH.t = setTimeout(() => { const c = db.olympiads.find(x => x.room && x.room.code === code0) || cur(); if (c && c.room) olyConnect(c); }, 2500); olyPaint(); };
 }
 function olySync(o) {
   if (!o || !o.room || !OH.ws || OH.ws.readyState !== 1) return;
@@ -2184,7 +2201,14 @@ function olyGameBtn(o, g, owner) {
   if (!o.room) return '<p class="muted">Öffne den Online-Raum, damit ' + esc(owner.name) + ' das Spiel leiten kann.</p>';
   if (on) return `<p style="margin:0 0 8px">✓ ${esc(owner.name)} leitet das Spiel.</p><button class="sec" style="width:100%" onclick="olyGameEnd()">Spiel beenden</button>`;
   if (v && v.prep) return `<p style="margin:0">${esc(owner.name)} sieht jetzt „Du bist dran“ und startet das Spiel selbst. Das iPad wechselt dann zur Bühne.</p>`;
-  return '<p class="muted" style="margin:0">Verbinde mit dem Raum …</p>';
+  if (resDraft.gid === g.id && (resDraft[1] || resDraft[2] || resDraft[3])) return `<p style="margin:0">✓ ${esc(owner.name)} hat die Platzierung übergeben. Prüfe das Treppchen unten und tippe auf „Speichern und weiter“.</p>`;
+  return `<p class="muted" style="margin:0">${v ? 'Warte auf die Übergabe …' : 'Verbinde mit dem Raum …'}</p>`;
+}
+function oyTakeResult(r) {
+  const o = db.olympiads.find(x => x.room && x.room.code === OH.code) || cur(); if (OH.ws && OH.ws.readyState === 1) OH.ws.send(JSON.stringify({ t: 'resultclear' }));
+  const g = o && o.current ? gById(o, o.current) : null; if (!g || !r || !r.places) return;
+  resInit(g); Object.assign(resDraft, { 1: r.places[0] || null, 2: r.places[1] || null, 3: r.places[2] || null, target: null, fresh: null });
+  toast('Platzierung übernommen. Bitte prüfen.');
 }
 function olyGameStartOld(gid) { const o = cur(), g = gById(o, gid); if (!OH.ws || OH.ws.readyState !== 1) { toast('Keine Verbindung'); return; } OH.ws.send(JSON.stringify({ t: 'gamestart', id: g.ownerId, title: g.title })); }
 function olyGameEnd() { if (OH.ws && OH.ws.readyState === 1) OH.ws.send(JSON.stringify({ t: 'gameend' })); }
