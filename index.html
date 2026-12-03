@@ -1067,7 +1067,7 @@ const QTABS = [
 ];
 function qzLoad(id) {
   let all = {}; try { all = JSON.parse(lsGet(QRUN_KEY, '{}')) || {}; } catch (e) {}
-  QZ.id = id; QZ.d = Object.assign({ idx: 0, tab: 'ueber', scores: {}, extra: [], done: false }, all[id] || {});
+  QZ.id = id; QZ.d = Object.assign({ idx: 0, tab: (!all[id] && !BZ.leader && !BZ.code && !(() => { try { return sessionStorage.getItem('spieleolympiade.leader'); } catch (e) { return null; } })()) ? 'stage' : 'ueber', scores: {}, extra: [], done: false }, all[id] || {});
 }
 function qzSave() { let all = {}; try { all = JSON.parse(lsGet(QRUN_KEY, '{}')) || {}; } catch (e) {} all[QZ.id] = QZ.d; lsSet(QRUN_KEY, JSON.stringify(all)); }
 const qzName = id => { const r = BZ.view && BZ.view.roster.find(x => x.id === id); if (r) return r.name; const p = db.players.find(x => x.id === id); return p ? dispName(p) : '?'; };
@@ -1429,19 +1429,22 @@ function stEditor(z) {
   <div class="mnstage" style="margin-top:8px"><div class="mnbar">Spielleiter · Spielname</div>${view}</div>
   <p class="muted" style="margin:8px 0 0">Die Anordnung passt sich dem Bildformat an. Felder ziehen ändert die Reihenfolge.</p>`;
 }
+function roomQrCard() {
+  const v = BZ.view, on = v ? v.roster.filter(r => r.online).length : 0;
+  const status = BZ.status === 'on' ? `<span class="bzdot"></span> Verbunden · ${on} ${on === 1 ? 'Handy' : 'Handys'} im Raum` : `<span class="bzdot off"></span> ${BZ.status === 'connecting' ? 'Verbinde …' : 'Verbindung unterbrochen, versuche es erneut …'}`;
+  const sOn = !!(v && v.stage);
+  const box = (t, lk, cp) => `<div style="flex:1;min-width:0;text-align:center"><div class="hq" style="max-width:100%">${QR.svg(lk)}</div><div style="font-weight:600;margin-top:6px">${t}</div><button class="sec" style="width:100%;margin-top:6px" onclick="${cp}">Link kopieren</button></div>`;
+  return `<div class="card"><div class="muted" style="margin:0 0 10px">${status} · Code ${esc(BZ.code)}</div>
+    ${d0().stqr === false ? `<button class="sec" style="width:100%" onclick="stToggleQr()">QR-Codes zeigen</button>` : `<div style="display:flex;gap:12px">${BZ.leader ? '' : box('Mitspielen', bzLink(), 'bzCopy()')}${box('Bühne (iPad)', stageLink(), 'stCopy()')}</div><button class="sec" style="width:100%;margin-top:10px" onclick="stToggleQr()">QR-Codes ausblenden</button>`}
+    <p class="muted" style="margin:10px 0 0">${BZ.leader ? 'Das iPad zeigt nur, was du unten freigibst.' : 'Die Mitspieler scannen links, das iPad rechts. Das iPad zeigt nur, was du unten freigibst. Ohne iPad geht es auch nur mit Handys.'}</p></div>`;
+}
+const d0 = () => QZ.d;
 function viewStageTab(z) {
   const d = QZ.d;
   if (!BZ.code) return `<div class="card"><p style="margin-top:0">Für die Bühne brauchst du einen Raum. Das iPad tritt dem Raum wie ein Handy bei, zeigt aber nur, was du freigibst.</p><button class="sec" style="width:100%" onclick="bzCreate()">🔔 Raum öffnen</button></div>`;
   const players = sortedPlayers();
   if (z.from && z.from.free) { const on = !!(BZ.view && BZ.view.game && BZ.view.game.share); return `<div class="card"><b>Auf dem iPad zeigen</b><p class="muted" style="margin:6px 0 10px">${on ? 'Das iPad zeigt gerade, was du unten einstellst.' : 'Das iPad bleibt in der Verwaltung. Punkte und Zeiten kannst du trotzdem auf diesem Handy führen.'}</p><button style="width:100%" class="${on ? 'sec' : ''}" onclick="qzShare(${on ? 'false' : 'true'})">${on ? 'Nicht mehr zeigen' : 'Auf dem iPad zeigen'}</button></div>${stEditor(z)}`; }
-  return `<div class="card">
-    <b>Bühne öffnen</b>
-    <p class="muted" style="margin:6px 0 10px">Öffne diesen Link auf dem iPad im Querformat, oder scanne den Code. Dort erscheint nur, was du freigibst.</p>
-    <div class="row wrap"><button class="sec" onclick="stToggleQr()">${d.stqr ? 'QR-Code ausblenden' : 'QR-Code anzeigen'}</button><button class="sec" onclick="stCopy()">Link kopieren</button></div>
-    ${d.stqr ? `<div style="text-align:center;margin-top:12px"><div class="hq">${QR.svg(stageLink())}</div></div>` : ''}
-  </div>
-  ${BZ.leader ? '' : `<div class="mlab">Wer leitet?</div>
-  <div class="qchips"><button class="qchip${!d.leader ? ' on' : ''}" onclick="stLeader('')">Niemand</button>${players.map(p => `<button class="qchip${d.leader === p.id ? ' on' : ''}" onclick="stLeader('${p.id}')">${ava(p.id)}${esc(dispName(p))}</button>`).join('')}</div>`}
+  return `${roomQrCard()}
   ${stEditor(z)}
   <div class="mlab">Timer auf der Bühne</div>
   <div class="qchips">${[30, 60, 90, 120].map(s => `<button class="qchip" onclick="stTimer(${s})">${s >= 120 ? s / 60 + ' min' : s + ' s'}</button>`).join('')}<button class="qchip" onclick="stTimer(0)">Stopp</button></div>`;
@@ -1475,7 +1478,7 @@ function stDragStart(e, f) {
 function stPrev(v) { ST_PREV = v; rr(); }
 function stShow(f) { const L = stl(); if (L.hide[f]) delete L.hide[f]; else L.hide[f] = true; stCommit(); }
 function stLeader(id) { QZ.d.leader = id; qzSave(); rr(); }
-function stToggleQr() { QZ.d.stqr = !QZ.d.stqr; qzSave(); rr(); }
+function stToggleQr() { QZ.d.stqr = QZ.d.stqr === false ? true : false; qzSave(); rr(); }
 function stCopy() { try { navigator.clipboard.writeText(stageLink()); toast('Link kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } }
 function stTimer(s) { if (!bzSend(s ? { t: 'stimer', dur: s } : { t: 'stimer', stop: true })) toast('Keine Verbindung'); }
 function qzFxDone() { QZ.d.stg = QZ.d.stg || {}; QZ.d.stg.fxDone = true; qzSave(); rr(); }
@@ -1513,7 +1516,7 @@ function qzStagePayload() {
   }
   if (BZ.leader && BZ.view && BZ.view.leader && QZ.d.leader !== BZ.view.leader) { QZ.d.leader = BZ.view.leader; qzSave(); }
   const i = Math.min(QZ.d.idx, z.questions.length - 1), q = z.questions[i], L = stl(z.id), g = QZ.d.stg || {}, v = BZ.view, A = z.account;
-  const o = { v: 1, title: (BZ.leader && BZ.view && BZ.view.game && BZ.view.game.title) || z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: i + 1, n: z.questions.length, done: !!QZ.d.done, layout: { items: stVis(L).map(f => ({ f })) }, big: !!g.big, q: null, buzz: null, pts: [], acc: !!A.on };
+  const o = { v: 1, title: (BZ.leader && BZ.view && BZ.view.game && BZ.view.game.title) || z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', qm: !BZ.leader && !QZ.d.leader, idx: i + 1, n: z.questions.length, done: !!QZ.d.done, layout: { items: stVis(L).map(f => ({ f })) }, big: !!g.big, q: null, buzz: null, pts: [], acc: !!A.on };
   const claimed = v ? v.roster.filter(r => r.taken).length : 0;
   if (g.fr && !QZ.d.done) {
     const u = q.type === 'est' ? q.est.unit : '';
@@ -1704,7 +1707,7 @@ function stgPaint() {
   const fx = hasImg && S.q.fx && !S.big ? S.q.fx : hasImg ? S.q.fx : null;
   const img = hasImg ? (fx && fx.mode === 'pixel' ? '<div class="fxw"><canvas></canvas></div>' : fx ? `<div class="fxw"><img src="${STG.img}" alt=""></div>` : `<img src="${STG.img}" alt="">`) : '';
   const main = S.done || S.free ? `<div class="ly"><div class="ly-row full">${cells.map(c => `<div class="ly-c">${c}</div>`).join('')}</div></div>` : stBuild(kind, cells, qh, img, ar, !!S.big);
-  el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.free ? '' : S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : ''}</span></div>
+  el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.free ? '' : S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : S.qm ? 'Quizmaster' : ''}</span></div>
   <div class="stgmain">${main}</div>`;
   stgTick(); stgFx();
 }
