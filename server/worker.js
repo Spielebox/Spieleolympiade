@@ -13,7 +13,7 @@ const rnd = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); ret
 const makeCode = () => Array.from(rnd(4), (b) => ALPHA[b % ALPHA.length]).join("");
 const makeKey = () => Array.from(rnd(16), (b) => b.toString(16).padStart(2, "0")).join("");
 const LIFETIME = 24 * 3600 * 1000;
-const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "gameend", "gshare"]);
+const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "gameend", "gshare", "bgo", "bshow", "pclose", "pjudge", "pundo", "pend"]);
 const OLY_LIFETIME = 90 * 24 * 3600 * 1000;
 
 export default {
@@ -165,6 +165,12 @@ export class Room extends DurableObject {
         case "wrong": L.wrongNext(this.st); changed = true; break;
         case "markWrong": L.markWrong(this.st, Array.isArray(m.ids) ? m.ids.map(String) : []); changed = true; break;
         case "ask": { const ok = L.askQuestion(this.st, m.q, now); if (ok) { await this.clearHand(); changed = true; } else this.send(ws, { t: "error", e: "badq" }); break; }
+        case "bgo": { if (L.bluffGo(this.st, m.correct)) changed = true; else this.send(ws, { t: "error", e: "badbluff" }); break; }
+        case "bshow": changed = L.bluffShow(this.st); break;
+        case "pclose": if (L.pokerClose(this.st)) changed = true; else this.send(ws, { t: "error", e: "nobids" }); break;
+        case "pjudge": changed = L.pokerJudge(this.st, !!m.ok); break;
+        case "pundo": changed = L.pokerUndo(this.st); break;
+        case "pend": changed = L.pokerEnd(this.st); break;
         case "stage": { if (m.s && typeof m.s === "object" && JSON.stringify(m.s).length < 30000) { this.st.stage = m.s; changed = true; } break; }
         case "stageimg": {
           const v = m.v;
@@ -235,6 +241,24 @@ export class Room extends DurableObject {
           if (r === "hand") { this.hand[rid] = m.v; await this.ctx.storage.put("h:" + rid, m.v); changed = true; }
           else if (r === "ok") changed = true;
           else this.send(ws, { t: "error", e: "ans-" + r });
+          break;
+        }
+        case "zock": {
+          const rid = L.ridOf(this.st, a.dev); if (!rid) break;
+          const r = L.submitZock(this.st, rid, m.bet === undefined ? null : m.bet);
+          if (r === "ok") changed = true; else this.send(ws, { t: "error", e: "zock-" + r });
+          break;
+        }
+        case "bpick": {
+          const rid = L.ridOf(this.st, a.dev); if (!rid) break;
+          const r = L.bluffPick(this.st, rid, m.i);
+          if (r === "ok") changed = true; else this.send(ws, { t: "error", e: "bpick-" + r });
+          break;
+        }
+        case "pbid": {
+          const rid = L.ridOf(this.st, a.dev); if (!rid) break;
+          const r = L.pokerBid(this.st, rid, m.v);
+          if (r === "ok") changed = true; else this.send(ws, { t: "error", e: "pbid-" + r });
           break;
         }
         case "buzz": { const rid = L.ridOf(this.st, a.dev); if (rid) changed = L.buzz(this.st, rid, m.ts, now, m.rtt); break; }

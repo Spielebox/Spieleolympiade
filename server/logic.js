@@ -83,11 +83,18 @@ export function niceStep(span) {
 }
 export function askQuestion(st, q, now) {
   if (!q || typeof q !== 'object') return false;
-  const input = ['tap', 'type', 'hand', 'dial'].includes(q.input) ? q.input : null; if (!input) return false;
-  const o = { no: 0, input, text: clean(q.text, 400), open: true, at: now, answers: {}, fast: !!q.fast && input !== 'dial' };
+  const input = ['tap', 'type', 'hand', 'dial', 'sort', 'bluff', 'poker'].includes(q.input) ? q.input : null; if (!input) return false;
+  const o = { no: 0, input, text: clean(q.text, 400), emoji: clean(q.emoji, 80), cat: clean(q.cat, 20), hint: clean(q.hint, 120), open: true, at: now, answers: {}, fast: !!q.fast && input !== 'dial' };
+  if (['tap', 'type', 'hand'].includes(input) && ['all', 'first'].includes(q.zock)) { o.zock = q.zock; o.zocks = {}; o.fast = false; o.ztip = ['k', 'n'].includes(q.ztip) ? q.ztip : 'any'; }
   if (input === 'tap') {
     o.options = (Array.isArray(q.options) ? q.options : []).slice(0, 6).map(x => clean(x, 80));
     if (o.options.filter(x => x).length < 2) return false;
+  }
+  if (input === 'poker') { const mx = Math.floor(Number(q.pmax)); o.pk = { phase: 'bid', max: mx > 0 && mx <= 99 ? mx : 99, bids: {}, order: [], cur: 0, n: 0, out: [], pts: {}, hist: [] }; o.fast = false; }
+  if (input === 'bluff') { o.bl = { phase: 'write', fields: [], picks: {} }; o.fast = false; }
+  if (input === 'sort') {
+    o.items = (Array.isArray(q.items) ? q.items : []).slice(0, 8).map(x => clean(x, 80)).filter(x => x);
+    if (o.items.length < 3) return false;
   }
   if (input === 'dial') {
     const a = Number(q.est && q.est.min), b = Number(q.est && q.est.max);
@@ -96,6 +103,86 @@ export function askQuestion(st, q, now) {
   }
   o.no = st.qno = (st.qno || 0) + 1; st.q = o; return true;
 }
+// Zocken: bet === null: nicht zocken; 'start': ich zocke (sofort, ohne Bestätigung); { k: [ids die es sicher wissen], n: [ids die es sicher nicht wissen] }: Tipps (jederzeit änderbar, solange offen)
+export function zockTipsOpen(st) {
+  const Q = st.q; if (!Q || !Q.zock) return false; if (!Q.open) return true;
+  const ids = st.roster.filter(r => st.claims[r.id] && !(st.leader && r.id === st.leader)).map(r => r.id);
+  return ids.length > 0 && ids.every(i => Q.answers[i]);
+}
+export function submitZock(st, rid, bet) {
+  const Q = st.q; if (!Q || !Q.zock) return 'closed';
+  if (!st.roster.some(r => r.id === rid) || (st.leader && rid === st.leader)) return 'bad';
+  if (!Q.answers[rid]) return 'noans';
+  const cur = Q.zocks[rid];
+  if (bet && typeof bet === 'object') {
+    if (!cur || cur.pass) return 'bad';
+    if (!zockTipsOpen(st)) return 'early';
+    const okId = i => typeof i === 'string' && i !== rid && st.roster.some(r => r.id === i) && !(st.leader && i === st.leader);
+    const k = [...new Set(Array.isArray(bet.k) ? bet.k : [])], n = [...new Set(Array.isArray(bet.n) ? bet.n : [])];
+    if (!k.every(okId) || !n.every(okId) || k.some(i => n.includes(i))) return 'bad';
+    if ((Q.ztip === 'k' && (n.length || k.length > 1)) || (Q.ztip === 'n' && (k.length || n.length > 1))) return 'bad';
+    cur.k = k; cur.n = n; return 'ok';
+  }
+  if (!Q.open) return 'closed';
+  if (cur) return 'dup';
+  if (bet === null) { Q.zocks[rid] = { pass: true }; return 'ok'; }
+  if (bet !== 'start') return 'bad';
+  if (Q.zock === 'first' && Object.values(Q.zocks).some(z => !z.pass)) return 'taken';
+  Q.zocks[rid] = { k: [], n: [], t: Date.now() }; return 'ok';
+}
+// Hoch pokern: bieten, Gebote schließen, Höchstbieter nennt, Spielleiter wertet richtig/falsch
+export function pokerBid(st, rid, v) {
+  const Q = st.q; if (!Q || Q.input !== 'poker' || !Q.pk || Q.pk.phase !== 'bid' || !Q.open) return 'closed';
+  if (!st.roster.some(r => r.id === rid) || (st.leader && rid === st.leader)) return 'bad';
+  v = Number(v); if (!Number.isInteger(v) || v < 1 || v > Q.pk.max) return 'bad';
+  const old = Q.pk.bids[rid]; Q.pk.bids[rid] = { v, t: old && old.v === v ? old.t : Date.now() }; return 'ok';
+}
+export function pokerClose(st) {
+  const Q = st.q; if (!Q || !Q.pk || Q.pk.phase !== 'bid') return false;
+  const ids = Object.keys(Q.pk.bids); if (!ids.length) return false;
+  Q.pk.order = ids.sort((a, b) => Q.pk.bids[b].v - Q.pk.bids[a].v || Q.pk.bids[a].t - Q.pk.bids[b].t);
+  Q.pk.phase = 'name'; Q.pk.cur = 0; Q.pk.n = 0; Q.open = false; return true;
+}
+const pkSnap = P => JSON.stringify({ cur: P.cur, n: P.n, out: P.out, pts: P.pts, phase: P.phase });
+export function pokerJudge(st, ok) {
+  const Q = st.q, P = Q && Q.pk; if (!P || P.phase !== 'name' || P.cur >= P.order.length) return false;
+  P.hist.push(pkSnap(P)); if (P.hist.length > 60) P.hist.shift();
+  const B = P.order[P.cur], bid = id => P.bids[id].v, add = (id, d) => { P.pts[id] = (P.pts[id] || 0) + d; };
+  if (ok) { P.n++; if (P.n >= bid(B)) { add(B, P.cur === 0 ? 3 : 2); P.phase = 'done'; } return true; }
+  add(B, -1); P.out.push(B); P.cur++;
+  if (P.cur < P.order.length && bid(P.order[P.cur]) <= P.n) { P.order.slice(P.cur).forEach(id => add(id, 1)); P.phase = 'done'; }
+  else if (P.cur >= P.order.length) P.phase = 'done';
+  return true;
+}
+export function pokerUndo(st) { const P = st.q && st.q.pk; if (!P || !P.hist.length) return false; const h = JSON.parse(P.hist.pop()); P.cur = h.cur; P.n = h.n; P.out = h.out; P.pts = h.pts; P.phase = h.phase; return true; }
+export function pokerEnd(st) { const P = st.q && st.q.pk; if (!P || P.phase === 'done') return false; if (P.phase === 'bid') { st.q.open = false; } P.phase = 'done'; return true; }
+const pkView = (st, me) => {
+  const P = st.q.pk, nm = id => nameOf(st, id), rev = P.phase !== 'bid';
+  return { phase: P.phase, max: P.max, mine: me && P.bids[me] ? P.bids[me].v : null, got: Object.keys(P.bids).length, n: P.n, cur: P.phase === 'name' && P.order[P.cur] ? { name: nm(P.order[P.cur]), bid: P.bids[P.order[P.cur]].v, me: P.order[P.cur] === me } : null,
+    order: rev ? P.order.map(id => ({ name: nm(id), bid: P.bids[id].v, out: P.out.includes(id), me: id === me })) : null, pts: P.phase === 'done' ? Object.keys(P.pts).map(id => ({ id, name: nm(id), p: P.pts[id], me: id === me })) : null };
+};
+// Bluffen: Auswahlphase starten (Spielleiter schickt die richtige Antwort mit), Felder mischen, doppelte zusammenfassen
+const bnorm = x => String(x).trim().toLowerCase().replace(/\s+/g, ' ');
+export function bluffGo(st, correct) {
+  const Q = st.q; if (!Q || Q.input !== 'bluff' || !Q.bl || Q.bl.phase !== 'write') return false;
+  const c = clean(correct, 120); if (!c) return false;
+  const fields = [{ t: c, by: [], ok: true }], cn = bnorm(c);
+  Object.keys(Q.answers).sort((a, b) => Q.answers[a].t - Q.answers[b].t).forEach(rid => {
+    const x = Q.answers[rid].v, n = bnorm(x); if (n === cn) return;
+    const f = fields.find(y => !y.ok && bnorm(y.t) === n); if (f) f.by.push(rid); else fields.push({ t: x, by: [rid], ok: false });
+  });
+  if (fields.length < 2) return false;
+  for (let i = fields.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fields[i], fields[j]] = [fields[j], fields[i]]; }
+  Q.bl.fields = fields; Q.bl.phase = 'pick'; Q.open = true; return true;
+}
+export function bluffPick(st, rid, i) {
+  const Q = st.q; if (!Q || Q.input !== 'bluff' || !Q.bl || Q.bl.phase !== 'pick' || !Q.open) return 'closed';
+  if (!st.roster.some(r => r.id === rid) || (st.leader && rid === st.leader)) return 'bad';
+  if (Q.bl.picks[rid]) return 'dup';
+  i = Number(i); if (!Number.isInteger(i) || i < 0 || i >= Q.bl.fields.length) return 'bad';
+  Q.bl.picks[rid] = { v: i, t: Date.now() }; return 'ok';
+}
+export function bluffShow(st) { const Q = st.q; if (!Q || !Q.bl || Q.bl.phase !== 'pick') return false; Q.bl.phase = 'show'; Q.open = false; return true; }
 export const lockQuestion = st => { if (st.q) st.q.open = false; };
 export const openQuestion = st => { if (st.q) st.q.open = true; };
 export const clearQuestion = st => { st.q = null; };
@@ -105,6 +192,8 @@ export function submitAnswer(st, rid, v) {
   if (!st.roster.some(r => r.id === rid) || (st.leader && rid === st.leader)) return 'bad';
   if (Q.answers[rid] !== undefined) return 'dup';
   if (Q.input === 'tap') { const i = Number(v); if (!Number.isInteger(i) || i < 0 || i >= Q.options.length || !Q.options[i]) return 'bad'; Q.answers[rid] = { v: i, t: Date.now() }; return 'ok'; }
+  if (Q.input === 'sort') { const n = (Q.items || []).length; if (!Array.isArray(v) || v.length !== n || !v.every(i => Number.isInteger(i) && i >= 0 && i < n) || new Set(v).size !== n) return 'bad'; Q.answers[rid] = { v: v.slice(), t: Date.now() }; return 'ok'; }
+  if (Q.input === 'bluff') { if (!Q.bl || Q.bl.phase !== 'write') return 'closed'; const x = clean(v, 120); if (!x) return 'bad'; Q.answers[rid] = { v: x, t: Date.now() }; return 'ok'; }
   if (Q.input === 'type') { const x = clean(v, 200); if (!x) return 'bad'; Q.answers[rid] = { v: x, t: Date.now() }; return 'ok'; }
   if (Q.input === 'dial') { let n = Number(v); if (!isFinite(n)) return 'bad'; n = Math.min(Q.est.max, Math.max(Q.est.min, n)); Q.answers[rid] = { v: n, t: Date.now() }; return 'ok'; }
   if (Q.input === 'hand') { if (typeof v !== 'string' || !v.startsWith('data:image/jpeg;base64,') || v.length > HAND_MAX) return 'bad'; Q.answers[rid] = { hand: true, t: Date.now() }; return 'hand'; }
@@ -170,12 +259,19 @@ export function viewForPlayer(st, dev) {
     const g = gs.find(x => x.ids.includes(me));
     if (g) mine = { rank: g.start + 1, answering: ans.includes(me), wrong: R.wrong.includes(me) };
   }
-  return {
+  const out = {
     t: 'state', me, kind: st.kind || 'quiz', drop: me ? dropInfo(st, me) : null, game: st.game ? { title: st.game.title, leader: nameOf(st, st.leader), mine: !!me && me === st.leader, quiz: st.game.quiz !== false } : null, prep: st.prep && !st.game ? { title: st.prep.title, quiz: st.prep.quiz, mine: !!me && me === st.prep.rid } : null,
-    roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id], mine: r.id === me })),
+    roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id], mine: r.id === me, lead: !!st.leader && r.id === st.leader })),
     round: { no: R.no, open: R.open, mine, answering: ans.map(i => nameOf(st, i)), anyBuzz: R.buzzes.length > 0 },
-    q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, options: st.q.options || null, est: st.q.est || null, open: st.q.open, fast: !!st.q.fast, pos: me && st.q.answers[me] ? 1 + Object.keys(st.q.answers).filter(i => st.q.answers[i].t < st.q.answers[me].t).length : null, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
+    q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, emoji: st.q.emoji || '', cat: st.q.cat || '', hint: st.q.hint || '', options: st.q.options || null, items: st.q.items || null, est: st.q.est || null, open: st.q.open, fast: !!st.q.fast, zock: st.q.zock ? { ztip: st.q.ztip || 'any', tips: zockTipsOpen(st), mode: st.q.zock, taken: Object.values(st.q.zocks).some(z => !z.pass), done: !!(me && st.q.zocks[me]), mine: me && st.q.zocks[me] && !st.q.zocks[me].pass ? st.q.zocks[me] : null } : null, pos: me && st.q.answers[me] ? 1 + Object.keys(st.q.answers).filter(i => st.q.answers[i].t < st.q.answers[me].t).length : null, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
   };
+  if (out.q && st.q.input === 'poker' && st.q.pk) { out.q.pk = pkView(st, me); out.q.mine = !!(me && st.q.pk.bids[me]); out.q.v = out.q.pk.mine; }
+  if (out.q && st.q.input === 'bluff') {
+    const B = st.q.bl, ph = B.phase, nm = id => nameOf(st, id);
+    out.q.bl = { phase: ph, fields: ph === 'pick' ? B.fields.map(f => f.t) : ph === 'show' ? B.fields.map(f => ({ t: f.t, ok: f.ok, by: f.by.map(nm), picked: Object.keys(B.picks).filter(r => B.picks[r].v === B.fields.indexOf(f)).map(nm) })) : null, pick: me && B.picks[me] ? B.picks[me].v : null };
+    if (ph === 'write') { out.q.mine = !!(me && st.q.answers[me]); out.q.v = me && st.q.answers[me] ? st.q.answers[me].v : null; } else { out.q.mine = !!(me && B.picks[me]) || ph === 'show'; out.q.v = null; }
+  }
+  return out;
 }
 
 export function viewForHost(st, online, hand) {
@@ -185,7 +281,7 @@ export function viewForHost(st, online, hand) {
     t: 'host', kind: st.kind || 'quiz', result: st.result || null, leader: st.leader || null, game: st.game || null, prep: st.prep || null, round: { no: R.no, open: R.open },
     roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id] && !(st.leader && r.id === st.leader), lead: !!st.leader && r.id === st.leader, online: online ? online.has(st.claims[r.id]) : false, guest: !!r.guest })),
     buzzes: R.buzzes.map((b, i) => ({ id: b.id, name: nameOf(st, b.id), dt: Math.round(b.t - t0), rtt: b.rtt, rank: gs.find(g => g.ids.includes(b.id)).start + 1, answering: ans.has(b.id), wrong: wrong.has(b.id) })),
-    q: st.q ? { no: st.q.no, input: st.q.input, open: st.q.open, fast: !!st.q.fast, est: st.q.est || null,
+    q: st.q ? { no: st.q.no, input: st.q.input, open: st.q.open, fast: !!st.q.fast, est: st.q.est || null, zock: st.q.zock || null, zocks: st.q.zocks || null, pk: st.q.pk ? Object.assign(pkView(st, null), { ids: st.q.pk.order.map(id => id), bids: Object.keys(st.q.pk.bids).map(id => ({ id, name: nameOf(st, id), v: st.q.pk.bids[id].v })), hist: st.q.pk.hist.length, ptsById: st.q.pk.pts, curId: st.q.pk.order[st.q.pk.cur] || null }) : null, bl: st.q.bl ? { phase: st.q.bl.phase, fields: st.q.bl.fields.map(f => ({ t: f.t, ok: f.ok, by: f.by.map(id => ({ id, name: nameOf(st, id) })) })), picks: Object.keys(st.q.bl.picks).map(id => ({ id, name: nameOf(st, id), v: st.q.bl.picks[id].v })) } : null,
       answers: Object.keys(st.q.answers).map(id => { const a = st.q.answers[id]; return { id, name: nameOf(st, id), v: a.hand ? ((hand && hand[id]) || null) : a.v, t: a.t }; }).sort((x, y) => x.t - y.t) } : null,
   };
 }
