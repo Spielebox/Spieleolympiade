@@ -668,7 +668,8 @@ window.addEventListener('hashchange', e => {
   try {
     const r = route(), prev = new URL(e.oldURL).hash || '#/';
     if (prev.startsWith('#/oly/') && !location.hash.startsWith('#/oly/')) sessionStorage.setItem('spieleolympiade.oyback', prev);
-    else if (location.hash.startsWith('#/oly/') || location.hash === '#/' || location.hash === '') sessionStorage.removeItem('spieleolympiade.oyback');
+    else if (location.hash.startsWith('#/oly/') || location.hash === '#/' || location.hash === '' || prev === '#/' || prev === '') sessionStorage.removeItem('spieleolympiade.oyback');
+    if (/^#\/quiz\/[^\/]+$/.test(location.hash)) { const k = 'spieleolympiade.qdback.' + location.hash.split('/')[2]; if (!prev.startsWith('#/quiz')) sessionStorage.setItem(k, prev); else if (prev === '#/quiz') sessionStorage.removeItem(k); }
     if (r.page === 'qrun' && !/^#\/(quizrun|w\/|buzz|stage)/.test(prev)) sessionStorage.setItem('spieleolympiade.qback.' + r.qz, prev);
   } catch (x) {}
   render(); window.scrollTo(0, 0);
@@ -865,7 +866,9 @@ function viewQuizDetail(z) {
   if (!z.account) z.account = defAccount();
   const A = z.account, n = z.questions.length;
   const f = A.mode === 'abs' ? 'Punkte pro Einheit' : 'Punkte pro Prozent';
-  return `${qback('#/quiz', 'Quiz-Sammlung', z.name, `<button class="icon" style="color:var(--text)" onclick="quizRename()" aria-label="Umbenennen">✏️</button><button class="icon" onclick="quizDel()" aria-label="Löschen">🗑️</button>`)}
+  let qb = '#/quiz', ql = 'Quiz-Sammlung';
+  try { const b = sessionStorage.getItem('spieleolympiade.qdback.' + z.id); if (b && b !== location.hash) { qb = b; ql = b === '#/' || b === '#' ? 'Hauptmenü' : b.startsWith('#/oly/') ? 'Deine Olympiade' : b.startsWith('#/o/') ? 'Zurück zum Spiel' : b.startsWith('#/spontan') ? 'Spontanquiz' : b.startsWith('#/quizrun') ? 'Zurück zum Quiz' : 'Zurück'; } } catch (e) {}
+  return `${qback(qb, ql, z.name, `<button class="icon" style="color:var(--text)" onclick="quizRename()" aria-label="Umbenennen">✏️</button><button class="icon" onclick="quizDel()" aria-label="Löschen">🗑️</button>`)}
   <div class="mlab">Fragen</div>
   ${n ? z.questions.map((q, i) => { const p = qProblem(q); return `<div class="mrow" style="gap:8px"><a class="g" href="#/quiz/${z.id}/q/${q.id}" style="flex:1;min-width:0;text-decoration:none;color:inherit"><b>${i + 1}  ${esc(q.text.trim() || 'Ohne Text')}</b><span class="ms">${QTYPE_LBL[q.type]}${q.media ? (q.media.kind === 'image' ? ' · Bild' : ' · Ton') : ''}${p ? ' · <span style="color:var(--danger)">unvollständig</span>' : ''}</span></a><button class="sec" style="padding:6px 10px" onclick="qMove('${q.id}',-1)" aria-label="Nach oben">▲</button><button class="sec" style="padding:6px 10px" onclick="qMove('${q.id}',1)" aria-label="Nach unten">▼</button></div>`; }).join('') : '<div class="empty" style="margin:8px 0">Noch keine Frage.</div>'}
   <div class="row wrap" style="margin-top:10px"><button onclick="qAdd()">➕ Frage hinzufügen</button>${n ? `<a class="btnlink sec" href="#/quizrun/${z.id}">▶ Quiz starten</a>` : ''}</div>
@@ -962,9 +965,9 @@ function viewQEdit(z, q) {
   ${m ? (m.kind === 'image' ? `<img src="${m.data}" alt="" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:10px;display:block">` : `<audio controls src="${m.data}" style="width:100%;margin-top:10px"></audio>`) : ''}
   ${m && m.kind === 'image' ? `<div class="mlab">Verfremdung auf der Bühne</div>${chipRow([['off', 'Aus'], ['blur', 'Unscharf'], ['zoom', 'Hineingezoomt'], ['pixel', 'Grobpixelig']], (q.fx && q.fx.mode) || 'off', 'qFx')}
   ${q.fx && q.fx.mode ? `<label>Sekunden bis zum Originalbild</label><input inputmode="numeric" value="${q.fx.dur || 12}" oninput="qFxDur(this.value)"><p class="muted" style="margin:6px 0 0">Das Bild beginnt so stark verfremdet, dass man kaum etwas erkennt, und wird in dieser Zeit klar. Es startet, wenn du die Frage auf der Bühne zeigst.</p>` : ''}` : ''}
-  <div class="mlab">Antwort</div>
+  <div class="mlab">${q.type === 'emoji' ? 'Rätsel und Lösung' : 'Antwort'}</div>
   ${ans}
-  <div class="mlab">Antwort am Handy</div>
+  <div class="mlab">${q.type === 'emoji' ? 'Antwort der Spieler' : 'Antwort am Handy'}</div>
   ${q.type === 'poker' ? '<p class="muted" style="margin:0">Die Spieler bieten am Handy, wie viele Antworten sie nennen können. Der Höchstbieter nennt sie laut, du wertest richtig oder falsch.</p>' : q.type === 'bluff' ? '<p class="muted" style="margin:0">Alle Spieler erfinden eine falsche Antwort. Die App mischt sie mit der richtigen, danach wählen alle die richtige aus. Richtig geraten gibt 2 Punkte, jeder getäuschte Spieler gibt dem Bluffer 1 Punkt.</p>' : q.type === 'sort' ? '<p class="muted" style="margin:0">Die Spieler bringen die Einträge am Handy per Ziehen in die Reihenfolge und loggen ein.</p><div class="mlab">Punkte</div>' + chipRow([['all', 'Nur komplett richtig'], ['part', 'Teilpunkte']], q.sortMode || 'all', 'qSortMode') + `<p class="muted" style="margin:8px 0 0">${(q.sortMode || 'all') === 'part' ? 'Ein Punkt pro richtig platziertem Eintrag.' : 'Nur eine komplett richtige Reihenfolge gibt einen Punkt.'}</p>` : chipRow(QINPUTS[q.type], q.input, 'qInput')}
   ${q.input === 'oral' ? '<p class="muted" style="margin:8px 0 0">Der Spielleiter liest die Frage vor und gibt den Buzzer frei. Es zählt die Schnelligkeit.</p>' : ''}
   ${['tap', 'type', 'hand'].includes(q.input) || (q.input === 'sort' && (q.sortMode || 'all') === 'all') ? `<div class="mlab">Wertung</div>${chipRow([['all', 'Alle richtigen zählen'], ['fast', 'Schnellste richtige zählt']], q.fast ? 'fast' : 'all', 'qFast')}${q.fast ? '<p class="muted" style="margin:8px 0 0">Der Spielleiter prüft zuerst die Antwort des Schnellsten. Ist sie richtig, bekommt nur dieser den Punkt, sonst kommt der Nächste dran. Alle sehen, als Wievielter sie eingeloggt haben.</p>' : ''}` : ''}
@@ -3720,6 +3723,7 @@ function runCalmIntro() {
 }
 
 /* ============ Start ============ */
+try { if (location.hash === '#/' || location.hash === '' || location.hash === '#') sessionStorage.removeItem('spieleolympiade.oyback'); } catch (e) {}
 const wantIntro = !route().o && !route().page && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (wantIntro) {
   $('app').classList.add('intro-pending', 'hide-logo');
