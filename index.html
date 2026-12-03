@@ -404,6 +404,14 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .stgop b{min-width:5vmin;height:5vmin;border-radius:50%;background:#2c3160;display:grid;place-items:center;font-size:3vmin}
 .stgop.ok{background:#16391f;color:#bff0c9;box-shadow:0 0 0 .5vmin #3d9a4f}.stgop.ok b{background:#3d9a4f;color:#fff}
 .stgsol{font-size:6vmin;font-weight:700;color:#f6c84c}
+.stgq.qc{background:#f6f3ea;border:0;color:#161a45;position:relative;overflow:visible;padding:3.2vmin 3vmin 2.4vmin}
+.stgq.qc .stgqt{font-size:5.8vmin;font-weight:700}
+.stgql{position:absolute;top:-1.6vmin;left:3vmin;background:#f2c14e;color:#161a45;font-size:2.6vmin;font-weight:700;border-radius:99px;padding:.5vmin 2vmin}
+.stgq.qc .stgsm{color:#5a5640}.stgq.qc .stgsm span{border-color:#9a9578!important}
+.stgq.qc .stgbig{color:#161a45}.stgq.qc .stgbig[style*="f2c14e"]{color:#8a5f00!important}
+.stgq.qc .stgop{background:#fff;border:.3vmin solid #d9d4c3;color:#161a45}.stgq.qc .stgop b{background:#f2c14e;color:#161a45}
+.stgq.qc .stgop.ok{background:#d7f0dc;color:#14532d;box-shadow:0 0 0 .5vmin #3d9a4f}.stgq.qc .stgop.ok b{background:#3d9a4f;color:#fff}
+.stgq.qc .stgsol{color:#8a5f00}.stgq.qc .stgsm[style*="ffd25a"]{color:#8a5f00!important}
 .bzst{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.bzst small{font-size:12px;font-weight:400;color:var(--muted)}.bzst.open{border-color:#4caf50}.bzst.shut{border-color:#e84a5f}
 .hdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#4a5090}.hdot.on{background:#4caf50}.hdot.me{background:#c9a227}
 </style>
@@ -1687,7 +1695,7 @@ function stgQuestion(S) {
   if (Q.zock && Q.zock.length) h += `<div class="stgsm" style="font-size:4.6vmin;color:var(--gold2,#ffd25a)">🎲 ${Q.zock.map(esc).join(' und ')} ${Q.zock.length > 1 ? 'zocken' : 'zockt'}!</div>`;
   if (Q.sol && (Q.type === 'text' || Q.type === 'emoji')) h += `<div class="stgsol">${esc(Q.solution)}</div>`;
   if (Q.sol && Q.type === 'est') h += `<div class="stgsol">${fmtn(Q.solution)}${Q.est.unit ? ' ' + esc(Q.est.unit) : ''}</div>`;
-  return `<div class="stgq">${h}</div>`;
+  return `<div class="stgq qc">${!S.free && S.idx ? `<span class="stgql">Frage ${S.idx}</span>` : ''}${h}</div>`;
 }
 function stgPaint() {
   const el = $('stg'); if (!el) return;
