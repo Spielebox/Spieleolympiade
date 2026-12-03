@@ -956,7 +956,7 @@ function viewQEdit(z, q) {
   ${(() => { const sp = QSPEC_OPEN || QSPECIAL.includes(q.type); return `<div style="display:flex;flex-direction:column;gap:8px"><div class="qchips">${QTYPES.filter(t => !QSPECIAL.includes(t[0])).map(([v, l]) => `<button class="qchip${q.type === v ? ' on' : ''}" onclick="qType('${v}')">${l}</button>`).join('')}<button class="qchip${QSPECIAL.includes(q.type) ? ' on' : ''}" onclick="qSpec()">Spezial ${sp ? '▴' : '▾'}</button></div>${sp ? chipRow(QTYPES.filter(t => QSPECIAL.includes(t[0])), q.type, 'qType') : ''}</div>`; })()}
   <label>Fragetext</label>
   <textarea style="min-height:90px" oninput="qSet('text',this.value)" placeholder="Fragetext">${esc(q.text)}</textarea>
-  <div class="mlab">Bild oder Ton (optional)</div>
+  ${q.type === 'emoji' ? '' : `<div class="mlab">Bild oder Ton (optional)</div>
   <div class="qchips">
     <button class="qchip${hasM === 'image' ? ' on' : ''}" onclick="qPick('image')">Bild</button>
     <button class="qchip${hasM === 'audio' ? ' on' : ''}" onclick="qPick('audio')">Ton</button>
@@ -964,7 +964,7 @@ function viewQEdit(z, q) {
   </div>
   ${m ? (m.kind === 'image' ? `<img src="${m.data}" alt="" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:10px;display:block">` : `<audio controls src="${m.data}" style="width:100%;margin-top:10px"></audio>`) : ''}
   ${m && m.kind === 'image' ? `<div class="mlab">Verfremdung auf der Bühne</div>${chipRow([['off', 'Aus'], ['blur', 'Unscharf'], ['zoom', 'Hineingezoomt'], ['pixel', 'Grobpixelig']], (q.fx && q.fx.mode) || 'off', 'qFx')}
-  ${q.fx && q.fx.mode ? `<label>Sekunden bis zum Originalbild</label><input inputmode="numeric" value="${q.fx.dur || 12}" oninput="qFxDur(this.value)"><p class="muted" style="margin:6px 0 0">Das Bild beginnt so stark verfremdet, dass man kaum etwas erkennt, und wird in dieser Zeit klar. Es startet, wenn du die Frage auf der Bühne zeigst.</p>` : ''}` : ''}
+  ${q.fx && q.fx.mode ? `<label>Sekunden bis zum Originalbild</label><input inputmode="numeric" value="${q.fx.dur || 12}" oninput="qFxDur(this.value)"><p class="muted" style="margin:6px 0 0">Das Bild beginnt so stark verfremdet, dass man kaum etwas erkennt, und wird in dieser Zeit klar. Es startet, wenn du die Frage auf der Bühne zeigst.</p>` : ''}` : ''}`}
   <div class="mlab">${q.type === 'emoji' ? 'Rätsel und Lösung' : 'Antwort'}</div>
   ${ans}
   <div class="mlab">${q.type === 'emoji' ? 'Antwort der Spieler' : 'Antwort am Handy'}</div>
