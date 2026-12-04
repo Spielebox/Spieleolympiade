@@ -1200,7 +1200,7 @@ async function qzFreeEnd() {
 function qzShare(on) { if (!bzSend({ t: 'gshare', on: !!on })) toast('Keine Verbindung'); else setTimeout(qzStageSync, 300); }
 function qzTab(k) { QZ.d.tab = k; qzSave(); rr(); }
 function qzGo(i) { QZ.d.idx = i; QZ.d.done = false; QZ.d.tab = 'ueber'; qzSave(); qzReset(); rr(); }
-function qzReset() { if (BZ.ws) { bzSend({ t: 'reset' }); bzSend({ t: 'lock' }); if (QZ.d.sent) bzSend({ t: 'qclear' }); } QZ.d.sent = null; QZ.d.rev = null; QZ.d.stg = { fr: false, sol: false }; }
+function qzReset() { clearTimeout(QZ.sendTm); if (BZ.ws) { bzSend({ t: 'reset' }); bzSend({ t: 'lock' }); if (QZ.d.sent) bzSend({ t: 'qclear' }); } QZ.d.sent = null; QZ.d.rev = null; QZ.d.stg = { fr: false, sol: false }; }
 function qzNext() { const z = getQuiz(QZ.id); if (QZ.d.idx >= z.questions.length - 1) { QZ.d.done = true; qzSave(); qzReset(); rr(); window.scrollTo(0, 0); return; } QZ.d.idx++; qzSave(); qzReset(); rr(); window.scrollTo(0, 0); }
 function qzPrev() { if (QZ.d.idx > 0) { QZ.d.idx--; qzSave(); qzReset(); rr(); window.scrollTo(0, 0); } }
 function qzBack() { QZ.d.done = false; qzSave(); rr(); }
@@ -1508,8 +1508,14 @@ function qzMainBtn(q, g) {
 function qzShowQ() {
   const z = getQuiz(QZ.id), q = z.questions[Math.min(QZ.d.idx, z.questions.length - 1)];
   QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg.fr = true; QZ.d.stg.fxAt = Date.now(); QZ.d.stg.fxDone = false;
-  if (q.input !== 'oral' && QZ.d.sent !== q.id) qzSend();
   qzSave(); rr();
+  if (q.input !== 'oral' && QZ.d.sent !== q.id) {
+    /* erst die Bühne, dann die Handys */
+    qzStageSync();
+    const id = q.id, i0 = QZ.d.idx, wait = q.media && q.media.kind === 'image' ? 1200 : 500;
+    clearTimeout(QZ.sendTm);
+    QZ.sendTm = setTimeout(() => { if (QZ.id && QZ.d && QZ.d.idx === i0 && QZ.d.stg && QZ.d.stg.fr && QZ.d.sent !== id) { qzSend(); rr(); } }, wait);
+  }
 }
 function qzStg(k) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg[k] = !QZ.d.stg[k]; if (k === 'fr' && QZ.d.stg.fr) { QZ.d.stg.fxAt = Date.now(); QZ.d.stg.fxDone = false; } if (k === 'sol' && QZ.d.stg.sol) QZ.d.stg.fr = true; qzSave(); rr(); }
 /* --- Inhalt, den die Bühne bekommt (nur, was freigegeben ist) --- */
