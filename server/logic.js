@@ -183,9 +183,27 @@ export function bluffPick(st, rid, i) {
   Q.bl.picks[rid] = { v: i, t: Date.now() }; return 'ok';
 }
 export function bluffShow(st) { const Q = st.q; if (!Q || !Q.bl || Q.bl.phase !== 'pick') return false; Q.bl.phase = 'show'; Q.open = false; return true; }
-export const lockQuestion = st => { if (st.q) st.q.open = false; };
+/* Stellrad: Zwischenstand merken; beim Sperren (z. B. nach 10 s Druck) wird er eingeloggt */
+export function draftDial(st, rid, v) {
+  const Q = st.q; if (!Q || !Q.open || Q.input !== 'dial') return false;
+  if (!st.roster.some(r => r.id === rid) || (st.leader && rid === st.leader) || Q.answers[rid] !== undefined) return false;
+  let n = Number(v); if (!isFinite(n)) return false; n = Math.min(Q.est.max, Math.max(Q.est.min, n));
+  Q.drafts = Q.drafts || {}; Q.drafts[rid] = n; return true;
+}
+export const lockQuestion = st => {
+  const Q = st.q; if (!Q) return;
+  if (Q.open && Q.input === 'dial' && Q.drafts) { for (const rid of Object.keys(Q.drafts)) if (Q.answers[rid] === undefined && st.roster.some(r => r.id === rid)) Q.answers[rid] = { v: Q.drafts[rid], t: Date.now() }; }
+  Q.drafts = {}; Q.open = false;
+};
 export const openQuestion = st => { if (st.q) st.q.open = true; };
-export const clearQuestion = st => { st.q = null; };
+export const clearQuestion = st => { st.q = null; st.qshow = null; };
+/* Mündliche Frage (Buzzer): Rätsel nur anzeigen, z. B. Emojis auf den Handys */
+export function setQShow(st, q) {
+  if (!q) { st.qshow = null; return true; }
+  const o = { text: clean(q.text, 400), emoji: clean(q.emoji, 80), cat: clean(q.cat, 20), hint: clean(q.hint, 120) };
+  if (!o.emoji && !o.text) { st.qshow = null; return true; }
+  st.qshow = o; return true;
+}
 // Ergebnis: 'ok' | 'hand' (Bild muss vom Aufrufer abgelegt werden) | 'closed' | 'dup' | 'bad'
 export function submitAnswer(st, rid, v) {
   const Q = st.q; if (!Q || !Q.open) return 'closed';
@@ -263,6 +281,7 @@ export function viewForPlayer(st, dev) {
     t: 'state', me, kind: st.kind || 'quiz', drop: me ? dropInfo(st, me) : null, game: st.game ? { title: st.game.title, leader: nameOf(st, st.leader), mine: !!me && me === st.leader, quiz: st.game.quiz !== false } : null, prep: st.prep && !st.game ? { title: st.prep.title, quiz: st.prep.quiz, mine: !!me && me === st.prep.rid } : null,
     roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id], mine: r.id === me, lead: !!st.leader && r.id === st.leader })),
     round: { no: R.no, open: R.open, mine, answering: ans.map(i => nameOf(st, i)), anyBuzz: R.buzzes.length > 0 },
+    qshow: st.qshow || null,
     q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, emoji: st.q.emoji || '', cat: st.q.cat || '', hint: st.q.hint || '', options: st.q.options || null, items: st.q.items || null, est: st.q.est || null, open: st.q.open, fast: !!st.q.fast, zock: st.q.zock ? { ztip: st.q.ztip || 'any', tips: zockTipsOpen(st), mode: st.q.zock, taken: Object.values(st.q.zocks).some(z => !z.pass), done: !!(me && st.q.zocks[me]), mine: me && st.q.zocks[me] && !st.q.zocks[me].pass ? st.q.zocks[me] : null } : null, pos: me && st.q.answers[me] ? 1 + Object.keys(st.q.answers).filter(i => st.q.answers[i].t < st.q.answers[me].t).length : null, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
   };
   if (out.q && st.q.input === 'poker' && st.q.pk) { out.q.pk = pkView(st, me); out.q.mine = !!(me && st.q.pk.bids[me]); out.q.v = out.q.pk.mine; }

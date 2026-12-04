@@ -13,7 +13,7 @@ const rnd = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); ret
 const makeCode = () => Array.from(rnd(4), (b) => ALPHA[b % ALPHA.length]).join("");
 const makeKey = () => Array.from(rnd(16), (b) => b.toString(16).padStart(2, "0")).join("");
 const LIFETIME = 24 * 3600 * 1000;
-const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "gameend", "gshare", "bgo", "bshow", "pclose", "pjudge", "pundo", "pend"]);
+const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "qshow", "gameend", "gshare", "bgo", "bshow", "pclose", "pjudge", "pundo", "pend"]);
 const OLY_LIFETIME = 90 * 24 * 3600 * 1000;
 
 export default {
@@ -187,6 +187,7 @@ export class Room extends DurableObject {
           break;
         }
         case "qlock": L.lockQuestion(this.st); changed = true; break;
+        case "qshow": L.setQShow(this.st, m.q); changed = true; break;
         case "qopen": L.openQuestion(this.st); changed = true; break;
         case "qclear": L.clearQuestion(this.st); await this.clearHand(); changed = true; break;
         case "dropinfo": { const id = String(m.id); this.send(ws, { t: "dropinfo", id, ...L.dropInfo(this.st, id) }); break; }
@@ -243,6 +244,7 @@ export class Room extends DurableObject {
           else this.send(ws, { t: "error", e: "ans-" + r });
           break;
         }
+        case "draft": { const rid = L.ridOf(this.st, a.dev); if (rid) L.draftDial(this.st, rid, m.v); break; }
         case "zock": {
           const rid = L.ridOf(this.st, a.dev); if (!rid) break;
           const r = L.submitZock(this.st, rid, m.bet === undefined ? null : m.bet);
