@@ -197,6 +197,20 @@ select:focus{border-color:var(--gold)}
 .medal.gold{--hi:#fff3b0;--mid:#f0b928;--lo:#9a6a08;--rim:#c98f10}
 .medal.silver{--hi:#ffffff;--mid:#c3c9d3;--lo:#6f7787;--rim:#8f97a6}
 .medal.bronze{--hi:#f6c79a;--mid:#c9803f;--lo:#6e3d15;--rim:#9a5a24}
+.wf-row{display:flex;align-items:center;gap:8px;padding:9px 2px;border-top:1px solid var(--line)}
+.wf-row:first-child{border-top:0}
+.wf-row .rk{width:28px;height:28px;font-size:13px}
+.wf-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-sl{width:50px;flex:none;display:flex;align-items:center;justify-content:center;gap:3px;color:var(--gold2);font-weight:700;font-size:15px}
+.wf-m{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:700;color:#2a1c00;margin-left:3px}
+.wf-m.g{background:radial-gradient(circle at 32% 28%,#fff3b0,#f0b928 55%,#c98f10)}.wf-m.s{background:radial-gradient(circle at 32% 28%,#fff,#c3c9d3 55%,#8f97a6)}.wf-m.b{background:radial-gradient(circle at 32% 28%,#f6c79a,#c9803f 55%,#9a5a24)}
+.wf-hero{text-align:center;padding:6px 0 10px}.wf-hero .t{font-size:24px;font-weight:700;color:var(--gold2)}
+.wf-oly{display:block;color:var(--text);text-decoration:none;padding:10px 2px;border-top:1px solid var(--line)}
+.wf-oly:first-of-type{border-top:0}
+.wf-pod{display:flex;align-items:flex-end;justify-content:center;gap:8px;padding-top:6px}
+.wf-pod>div{flex:1;text-align:center;min-width:0}.wf-pod .n{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-pod .bk{border-radius:8px 8px 0 0;font-weight:700;display:grid;place-items:start center;padding-top:8px;margin-top:4px;color:#2a1c00}
+
 #dlg{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,8,24,.72);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);opacity:0;transition:opacity .2s}
 #dlg.show{opacity:1}
 #dlg .dbox{width:min(420px,100%);background:linear-gradient(180deg,#232963,var(--card));border:1px solid var(--line);border-top:2px solid var(--gold2);border-radius:18px;padding:20px 18px 16px;box-shadow:0 18px 60px rgba(0,0,0,.6);transform:translateY(10px) scale(.97);transition:transform .2s;text-align:center}
@@ -712,6 +726,7 @@ function route() {
   }
   if (h[0] === 'quizrun' && h[1]) return { o: null, page: 'qrun', qz: h[1] };
   if (h[0] === 'quiz') return { o: null, page: 'quiz', qz: h[1], qq: h[2] === 'q' ? h[3] : null };
+  if (h[0] === 'wall') return { o: null, page: 'wall', wo: h[1] };
   if (['spieler', 'olympiaden', 'spontan', 'quiz', 'werkzeuge', 'sicherung'].includes(h[0])) return { o: null, page: h[0] };
   if (h[0] === 'w' && h[1]) return { o: null, page: 'w', sub: h[1] };
   if (h[0] === 'stage' && h[1]) return { o: null, page: 'stage', code: h[1].toUpperCase(), srv: decodeURIComponent(h[2] || '') };
@@ -752,6 +767,7 @@ function viewPage(r) {
     case 'qrun': return viewQuizRun(r.qz);
     case 'werkzeuge': return viewWerkzeuge();
     case 'sicherung': return viewSicherung();
+    case 'wall': return viewWall(r.wo);
     case 'w': return viewTool(r.sub);
     case 'buzz': return viewBuzz(r.code, r.srv);
     case 'oly': return viewOly(r.code, r.srv);
@@ -808,7 +824,7 @@ function viewHome() {
     <a class="mt" href="#/werkzeuge"><span class="mic">⏱️</span><b>Werkzeuge</b><span class="ms">Timer, Punkte</span></a>
     <a class="mt" href="#/spieler"><span class="mic">👥</span><b>Spieler</b><span class="ms">${np} ${np === 1 ? 'Person' : 'Personen'}</span></a>
   </div>
-  <div class="mt soon" style="min-height:0;display:flex;align-items:center;gap:12px"><span class="mic" style="margin:0">👑</span><span><b>Wall of Fame</b><span class="ms">Kommt später</span></span></div>
+  <a class="mt" href="#/wall" style="min-height:0;display:flex;align-items:center;gap:12px"><span class="mic" style="margin:0">👑</span><span><b>Wall of Fame</b><span class="ms">Sieger und Rekorde</span></span></a>
   <div style="margin-top:14px"><a class="btnlink sec" href="#/sicherung">💾 Datensicherung</a></div>`;
 }
 
@@ -845,6 +861,70 @@ function viewSicherung() {
       <button class="sec grow" onclick="$('importFile').click()">⬆ Importieren</button>
     </div>
   </div>`;
+}
+
+
+/* ============ Wall of Fame (liest nur die beendeten Olympiaden; gelöscht = weg) ============ */
+const WOF = { all: false };
+const wofTrophy = (sz = 22) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#e5b13e"/><path d="M7 5H3.5c0 3 1.5 4.5 3.7 4.8M17 5h3.5c0 3-1.5 4.5-3.7 4.8" fill="none" stroke="#e5b13e" stroke-width="1.6"/><path d="M11 14h2v3h-2z" fill="#c8932a"/><path d="M8 17h8v3H8z" fill="#e5b13e"/><path d="M9.5 5v3.5" stroke="#fff2b3" stroke-width="1.2" stroke-linecap="round"/></svg>`;
+const wofNames = a => { const u = [...new Set(a)]; return esc(u.slice(0, 2).join(', ')) + (u.length > 2 ? ' +' + (u.length - 2) : ''); };
+function wofData() {
+  const done = db.olympiads.filter(o => o.status === 'finished').sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+  const P = {}; let games = 0, close = null;
+  done.forEach(o => {
+    const rk = ranking(o); games += o.games.filter(g => g.state === 'played').length;
+    rk.forEach(x => {
+      const k = x.p.pid || 'n:' + String(x.p.name).toLowerCase();
+      const e = P[k] || (P[k] = { name: x.p.name, g: 0, s: 0, b: 0, w: 0, best: 0, bestO: [] });
+      e.name = x.p.name; e.g += x.c1; e.s += x.c2; e.b += x.c3;
+      if (x.rank === 1 && x.pts > 0) e.w++;
+      if (x.pts > e.best) { e.best = x.pts; e.bestO = [o.name || 'Olympiade']; }
+    });
+    const win = rk.filter(x => x.rank === 1 && x.pts > 0);
+    if (win.length === 1 && rk.length > 1) { const d = rk[0].pts - rk[1].pts; if (!close || d < close.d) close = { d, name: rk[0].p.name }; }
+  });
+  const list = Object.values(P).sort((a, b) => b.w - a.w || b.g - a.g || b.s - a.s || b.b - a.b || a.name.localeCompare(b.name, 'de'));
+  const key = e => e.w + '|' + e.g + '|' + e.s + '|' + e.b;
+  list.forEach(e => { e.rank = list.findIndex(y => key(y) === key(e)) + 1; });
+  const max = f => { const m = Math.max(0, ...list.map(f)); return { m, names: list.filter(e => f(e) === m).map(e => e.name) }; };
+  return { done, list, games, close, rec: { w: max(e => e.w), g: max(e => e.g), best: max(e => e.best) } };
+}
+function viewWall(oid) {
+  if (oid) return viewWallOly(oid);
+  const D = wofData(), head = `<a class="back" href="#/">‹ Hauptmenü</a><div class="wf-hero"><div class="t">👑 Wall of Fame</div>`;
+  if (!D.done.length) return head + `<div class="muted">Noch nichts hier</div></div><div class="empty">Sobald eine Olympiade beendet ist, erscheinen hier Sieger und Rekorde.</div>`;
+  const row = e => `<div class="wf-row"><span class="rk ${e.w ? 'g' : ''}">${e.rank}</span><span class="nm">${esc(e.name)}</span><span class="wf-sl">${e.w ? wofTrophy() + e.w : '<span class="muted">–</span>'}</span><span style="white-space:nowrap"><span class="wf-m g">${e.g}</span><span class="wf-m s">${e.s}</span><span class="wf-m b">${e.b}</span></span></div>`;
+  const shown = WOF.all ? D.list : D.list.slice(0, 3);
+  const rec = (l, r) => `<div class="wf-row"><span class="nm" style="white-space:normal">${l}</span><span style="color:var(--gold2);text-align:right">${r}</span></div>`;
+  const R = D.rec, pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  return head + `<div class="muted">${pl(D.done.length, 'Olympiade', 'Olympiaden')} · ${pl(D.list.length, 'Spieler', 'Spieler')} · ${pl(D.games, 'Spiel', 'Spiele')}</div></div>
+  <div class="card"><h2 style="margin:0 0 2px">Ewige Bestenliste</h2><div class="muted" style="margin-bottom:6px">Olympiasiege · Medaillen aus allen Spielen</div>
+    ${shown.map(row).join('')}
+    ${D.list.length > 3 ? `<div style="text-align:center;padding-top:8px"><a href="#/wall" class="muted" onclick="WOF.all=!WOF.all;rr();return false">${WOF.all ? 'Weniger anzeigen ▴' : 'Alle ' + D.list.length + ' anzeigen ▾'}</a></div>` : ''}</div>
+  <div class="card"><h2 style="margin:0 0 6px">Rekorde</h2>
+    ${R.w.m ? rec('Meiste Olympiasiege', wofNames(R.w.names) + ' · ' + R.w.m) : ''}
+    ${R.g.m ? rec('Meiste Spielsiege', wofNames(R.g.names) + ' · ' + R.g.m) : ''}
+    ${R.best.m ? rec('Höchste Punktzahl', wofNames(R.best.names) + ' · ' + R.best.m) : ''}
+    ${D.close ? rec('Knappster Sieg', esc(D.close.name) + ' · ' + (D.close.d ? pl(D.close.d, 'Punkt', 'Punkte') : 'punktgleich')) : ''}</div>
+  <div class="card"><h2 style="margin:0 0 6px">Olympiaden</h2>
+    ${D.done.map(o => { const rk = ranking(o).filter(x => x.rank <= 3 && x.pts > 0), cl = ['', 'gold', 'silver', 'bronze'];
+      return `<a class="wf-oly" href="#/wall/${o.id}"><div class="row" style="gap:8px"><div class="grow"><b>${esc(o.name || 'Ohne Namen')}</b><div class="muted">${esc(fmtShort(o.date))}${o.place ? ' · ' + esc(o.place) : ''} · ${o.participants.length} Teilnehmer · ${o.games.filter(g => g.state === 'played').length} Spiele</div>
+      <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 12px">${rk.map(x => `<span style="display:inline-flex;align-items:center;gap:5px"><i class="medal ${cl[x.rank]}"></i>${esc(x.p.name)}</span>`).join('')}</div></div><span class="muted">›</span></div></a>`; }).join('')}</div>`;
+}
+function viewWallOly(oid) {
+  const o = db.olympiads.find(x => x.id === oid);
+  if (!o || o.status !== 'finished') return `<a class="back" href="#/wall">‹ Wall of Fame</a><div class="empty">Diese Olympiade gibt es nicht mehr.</div>`;
+  const rk = ranking(o), top = rk.slice(0, 3), rest = rk.slice(3), cl = ['', 'gold', 'silver', 'bronze'];
+  const PH = { 1: [74, 'linear-gradient(180deg,#ffe08a,#e5b13e)'], 2: [52, 'linear-gradient(180deg,#fff,#c3c9d3)'], 3: [38, 'linear-gradient(180deg,#f6c79a,#c9803f)'] };
+  const col = i => { const x = top[i]; if (!x) return '<div></div>'; const ph = PH[Math.min(3, x.rank)]; return `<div><div class="n" style="${x.rank === 1 ? 'color:var(--gold2);font-weight:700' : ''}">${esc(x.p.name)}</div><div class="muted" style="font-size:12px">${x.pts} Punkte</div><div class="bk" style="height:${ph[0]}px;background:${ph[1]}">${x.rank}</div></div>`; };
+  const gs = o.games.filter(g => g.state === 'played').sort((a, b) => (a.no || 0) - (b.no || 0));
+  const nm = id => { const p = pById(o, id); return p ? esc(p.name) : ''; };
+  return `<a class="back" href="#/wall">‹ Wall of Fame</a>
+  <div style="padding:4px 0 6px"><h2 style="margin:0">${esc(o.name || 'Ohne Namen')}</h2><div class="muted">${esc(fmtShort(o.date))}${o.place ? ' · ' + esc(o.place) : ''} · ${o.participants.length} Teilnehmer</div></div>
+  <div class="card"><div class="wf-pod">${col(1)}${col(0)}${col(2)}</div></div>
+  ${rest.length ? `<div class="card"><h2 style="margin:0 0 6px">Weitere Plätze</h2>${rest.map(x => `<div class="wf-row"><span class="rk">${x.rank}</span><span class="nm">${esc(x.p.name)}</span><b style="color:var(--gold2)">${x.pts}</b></div>`).join('')}</div>` : ''}
+  <div class="card"><h2 style="margin:0 0 6px">Gespielte Spiele</h2>
+    ${gs.map(g => { const ow = pById(o, g.ownerId); return `<div class="wf-row" style="align-items:flex-start"><div class="nm" style="white-space:normal"><b>${esc(g.title || 'Spiel ' + (g.no || ''))}</b>${ow ? `<div class="muted" style="font-size:12.5px">von ${esc(ow.name)}</div>` : ''}</div><div style="text-align:right;font-size:13px;line-height:1.5">${g.result ? [1, 2, 3].map(k => g.result[k] ? `<div><i class="medal ${cl[k]}" style="display:inline-block;vertical-align:-2px;margin-right:5px"></i>${nm(g.result[k])}</div>` : '').join('') : ''}</div></div>`; }).join('') || '<div class="muted">Keine Spiele gespielt.</div>'}</div>`;
 }
 
 /* ============ Spontanquiz / Quiz-Sammlung (Gerüst) ============ */
