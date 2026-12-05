@@ -81,7 +81,7 @@ export function niceStep(span) {
   const raw = span / 200, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag;
 }
-export function askQuestion(st, q, now) {
+export function askQuestion(st, q, now) { st.qres = null;
   if (!q || typeof q !== 'object') return false;
   const input = ['tap', 'type', 'hand', 'dial', 'sort', 'bluff', 'poker'].includes(q.input) ? q.input : null; if (!input) return false;
   const o = { no: 0, input, text: clean(q.text, 400), emoji: clean(q.emoji, 80), cat: clean(q.cat, 20), hint: clean(q.hint, 120), open: true, at: now, answers: {}, fast: !!q.fast && input !== 'dial' };
@@ -196,8 +196,18 @@ export const lockQuestion = st => {
   Q.drafts = {}; Q.open = false;
 };
 export const openQuestion = st => { if (st.q) st.q.open = true; };
-export const clearQuestion = st => { st.q = null; st.qshow = null; };
+export const clearQuestion = st => { st.q = null; st.qshow = null; st.qres = null; };
 /* Mündliche Frage (Buzzer): Rätsel nur anzeigen, z. B. Emojis auf den Handys */
+export function setQRes(st, r) {
+  if (!r || typeof r !== "object") { st.qres = null; return true; }
+  const o = {}; Object.keys(r).slice(0, 60).forEach(id => { if (r[id] === "ok" || r[id] === "no") o[String(id).slice(0, 24)] = r[id]; });
+  st.qres = o; return true;
+}
+export function setFinal(st, list) {
+  if (!Array.isArray(list)) { st.final = null; return true; }
+  st.final = list.slice(0, 60).map(x => ({ id: clean(x.id, 24), rank: Math.max(1, Math.min(99, Number(x.rank) || 1)), pts: Math.round(Number(x.pts) * 10) / 10 || 0, c: [0, 1, 2].map(i => Math.max(0, Math.min(99, Number(x.c && x.c[i]) || 0))) })).filter(x => x.id);
+  return true;
+}
 export function setQShow(st, q) {
   if (!q) { st.qshow = null; return true; }
   const o = { text: clean(q.text, 400), emoji: clean(q.emoji, 80), cat: clean(q.cat, 20), hint: clean(q.hint, 120) };
@@ -282,8 +292,10 @@ export function viewForPlayer(st, dev) {
     roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id], mine: r.id === me, lead: !!st.leader && r.id === st.leader })),
     round: { no: R.no, open: R.open, mine, answering: ans.map(i => nameOf(st, i)), anyBuzz: R.buzzes.length > 0 },
     qshow: st.qshow || null,
+    final: st.final || null,
     q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, emoji: st.q.emoji || '', cat: st.q.cat || '', hint: st.q.hint || '', options: st.q.options || null, items: st.q.items || null, est: st.q.est || null, open: st.q.open, fast: !!st.q.fast, zock: st.q.zock ? { ztip: st.q.ztip || 'any', tips: zockTipsOpen(st), mode: st.q.zock, taken: Object.values(st.q.zocks).some(z => !z.pass), done: !!(me && st.q.zocks[me]), mine: me && st.q.zocks[me] && !st.q.zocks[me].pass ? st.q.zocks[me] : null } : null, pos: me && st.q.answers[me] ? 1 + Object.keys(st.q.answers).filter(i => st.q.answers[i].t < st.q.answers[me].t).length : null, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
   };
+  if (out.q) { out.q.rev = !!st.qres; out.q.res = me && st.qres ? st.qres[me] || null : null; }
   if (out.q && st.q.input === 'poker' && st.q.pk) { out.q.pk = pkView(st, me); out.q.mine = !!(me && st.q.pk.bids[me]); out.q.v = out.q.pk.mine; }
   if (out.q && st.q.input === 'bluff') {
     const B = st.q.bl, ph = B.phase, nm = id => nameOf(st, id);
