@@ -1721,7 +1721,7 @@ function stgStart(code, srv) {
 function stgSndHint() {
   if (document.getElementById('stgSnd')) return; const d = document.createElement('button'); d.id = 'stgSnd'; d.textContent = '▶ Ton starten';
   d.style.cssText = 'position:fixed;left:50%;bottom:4vmin;transform:translateX(-50%);z-index:300;font-size:5vmin;padding:2vmin 6vmin;border-radius:4vmin';
-  d.onclick = () => { d.remove(); pressUnlock(); stgKeepOn(); setTimeout(() => { const S = STG.s; if (S && S.press) pressSound(Math.max(0, (performance.now() - (STG.press0 || 0)) / 1000)); }, 120); };
+  d.onclick = async () => { d.remove(); pressUnlock(true); await stgKeepOn(); try { await PRESS_CTX.resume(); } catch (e) {} setTimeout(() => { const S = STG.s; if (S && S.press) pressSound(Math.max(0, (performance.now() - (STG.press0 || 0)) / 1000)); }, 150); };
   document.body.appendChild(d);
 }
 function stgStop() { const h = document.getElementById('stgSnd'); if (h) h.remove(); pressStop(); STG.stopped = true; try { STG.ws && STG.ws.close(); } catch (e) {} STG.ws = null; clearTimeout(STG.rt); clearInterval(STG.tick); try { STG.wl && STG.wl.release(); } catch (e) {} STG.wl = null; const g = document.getElementById('stgGate'); if (g) g.remove(); try { KEEP && KEEP.pause(); } catch (e) {} }
@@ -2314,8 +2314,8 @@ const PRESS_SRC = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLj
 let PRESS_CTX = null, PRESS_BUF = null, PRESS_SRCN = null, PRESS_DEC = false, PRESS_OK = false, PRESS_EL = null, PRESS_EL_OK = false;
 function pressEl() { if (!PRESS_EL) { PRESS_EL = new Audio(PRESS_SRC); PRESS_EL.preload = 'auto'; PRESS_EL.setAttribute('playsinline', ''); } return PRESS_EL; }
 function pressB64() { const b = atob(PRESS_SRC.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-function pressUnlock() {
-  try { const e = pressEl(); if (!PRESS_EL_OK) { e.muted = true; const pr = e.play(), d = () => { try { e.pause(); e.currentTime = 0; } catch (x) {} e.muted = false; PRESS_EL_OK = true; }; if (pr && pr.then) pr.then(d).catch(() => { e.muted = false; }); else d(); } } catch (e) {}
+function pressUnlock(force) {
+  try { const e = pressEl(); if (!PRESS_EL_OK || force) { e.muted = true; const pr = e.play(), d = () => { try { e.pause(); e.currentTime = 0; } catch (x) {} e.muted = false; PRESS_EL_OK = true; }; if (pr && pr.then) pr.then(d).catch(() => { e.muted = false; }); else d(); } } catch (e) {}
   try {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -2331,7 +2331,10 @@ function pressUnlock() {
 /* Startet den Sound; offset = so viele Sekunden ist der Countdown schon gelaufen. Gibt die Verzögerung der Ausgabe in Sekunden zurück. */
 function pressSound(offset) {
   try {
-    const e = pressEl(); pressStop();
+    pressStop();
+    const c = PRESS_CTX;
+    if (c && PRESS_BUF && c.state === 'running') { const off = Math.max(0, offset || 0); if (off > PRESS_BUF.duration - 0.2) return 0; const sr = c.createBufferSource(); sr.buffer = PRESS_BUF; sr.connect(c.destination); sr.onended = () => { if (PRESS_SRCN === sr) PRESS_SRCN = null; }; PRESS_SRCN = sr; sr.start(0, off); return 0; }
+    const e = pressEl();
     const off = Math.max(0, offset || 0); if (e.duration && off > e.duration - 0.2) return 0;
     try { e.currentTime = off; } catch (x) {}
     const pr = e.play(); if (pr && pr.catch) pr.catch(() => { if (STG.s && STG.s.press && !STG.stopped) stgSndHint(); });
@@ -2365,7 +2368,7 @@ function stgGate() {
   const d = document.createElement('div'); d.id = 'stgGate';
   d.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(11,14,42,.96);display:grid;place-items:center;text-align:center;color:#e6e8ff;font-size:5vmin;cursor:pointer';
   d.innerHTML = '<div><div style="font-size:14vmin">🔈</div><div>Tippen, um den Ton zu starten</div></div>';
-  d.onclick = async () => { pressUnlock(); try { unlockBeep(); } catch (e) {} const ok = await stgKeepOn(); if (ok) { d.remove(); setTimeout(() => { try { beep(1); } catch (e) {} }, 250); } };
+  d.onclick = async () => { pressUnlock(true); try { unlockBeep(); } catch (e) {} const ok = await stgKeepOn(); try { await PRESS_CTX.resume(); } catch (e) {} if (ok) { d.remove(); setTimeout(() => { try { beep(1); } catch (e) {} }, 250); } };
   document.body.appendChild(d);
 }
 async function stgWl(on) {
@@ -3096,7 +3099,8 @@ function runStandings(o) {
   else if (post.length) action = `<p class="muted" style="margin-top:0">Alle vorbereiteten Spiele sind gespielt. ${post.length} Spiel(e) sind zurückgestellt.</p>
       <button class="sec" style="width:100%" onclick="finishOlympiad()">Ohne zurückgestellte Spiele beenden</button>`;
   else action = `<button style="width:100%" onclick="finishOlympiad()">🏆 Zur Siegerehrung</button>`;
-  return `<div class="card"><h2>Zwischenstand</h2><div class="muted">${played} von ${total} Spielen gespielt</div>${rankList(o)}</div>
+  const last = !ready.length && !post.length;
+  return `<div class="card"><h2>${last ? 'Alle Spiele gespielt' : 'Zwischenstand'}</h2><div class="muted">${played} von ${total} Spielen gespielt</div>${last ? '<p class="muted" style="margin:10px 0 0">Der Endstand wird erst bei der Siegerehrung verraten.</p>' : rankList(o)}</div>
     <div class="card">${action}</div>
     ${post.length ? `<div class="card"><h2>Zurückgestellte Spiele</h2><ul class="plist">${post.map(g => `<li><span class="grow">${esc(pById(o, g.ownerId).name)}</span><button class="sec" onclick="unpostpone('${g.id}')">Wieder aufnehmen</button></li>`).join('')}</ul></div>` : ''}
     ${pauseCard()}`;
@@ -3164,9 +3168,8 @@ function runGame(o) {
 }
 
 function runFinished(o) {
-  return `<div class="card"><h2>🏆 Endstand</h2>${rankList(o)}
-    </div>
-    <div class="card"><button style="width:100%" onclick="location.hash='#/o/${o.id}/ceremony'">🏆 Siegerehrung starten</button><p class="muted" style="margin:8px 0 0;text-align:center">Am besten am iPad, mit Ton.</p></div>
+  return `${o.cerDone ? `<div class="card"><h2>🏆 Endstand</h2>${rankList(o)}</div>` : ''}
+    <div class="card"><button style="width:100%" onclick="location.hash='#/o/${o.id}/ceremony'">🏆 Siegerehrung ${o.cerDone ? 'nochmal ansehen' : 'starten'}</button><p class="muted" style="margin:8px 0 0;text-align:center">Am besten am iPad, mit Ton.</p></div>
     ${o.room && o.cerDone ? `<div class="card"><h3 style="margin-top:0">Online-Raum</h3><p class="muted" style="margin:0 0 10px">Die Siegerehrung ist vorbei. Schließe den Raum, die Olympiade bleibt für die Wall of Fame erhalten.</p><button class="sec" style="width:100%" onclick="olyEnd()">Raum schließen</button></div>` : ''}
     <div class="card"><a class="btn" href="#/o/${o.id}/details">Zur Olympiade</a></div>`;
 }
@@ -3238,8 +3241,8 @@ async function resumeOly() {
   o.status = 'running'; save(); location.hash = '#/o/' + o.id + '/run'; render();
 }
 /* ============ Siegerehrung (Bühne am Gerät, mit Musik) ============ */
-const CER = { on: false, tok: 0, oid: null, P: [], raf: 0, aud: [null, null], miss: [false, false], wl: null, cv: null, cx: null };
-const CER_MUSIC = ['siegerehrung-1.mp3', 'siegerehrung-2.mp3'];
+const CER = { on: false, tok: 0, oid: null, P: [], raf: 0, aud: [null], miss: [false], wl: null, cv: null, cx: null };
+const CER_MUSIC = ['siegerehrung.mp3'];
 const cerSl = ms => new Promise(r => setTimeout(r, ms));
 function viewCeremony(o) { setTimeout(() => cerBoot(o.id), 0); return ''; }
 function cerEl(cls, html, parent) { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; if (parent) parent.appendChild(d); return d; }
@@ -3253,7 +3256,7 @@ function cerBoot(id) {
 function cerExit() { const id = CER.oid; cerStop(); location.hash = '#/o/' + id + '/run'; }
 function cerStop() {
   CER.tok++; CER.on = false; cancelAnimationFrame(CER.raf); CER.P = [];
-  CER.aud.forEach(a => { try { a && a.pause(); } catch (e) {} }); CER.aud = [null, null]; CER.miss = [false, false];
+  CER.aud.forEach(a => { try { a && a.pause(); } catch (e) {} }); CER.aud = [null]; CER.miss = [false];
   try { CER.wl && CER.wl.release(); } catch (e) {} CER.wl = null;
   const r = $('cerRoot'); if (r) r.remove(); CER.cv = null; CER.cx = null;
 }
@@ -3297,57 +3300,69 @@ function cerConfetti(n, mode) {
   }
 }
 const cerMedals = x => { const h = (n, c) => n ? `<i class="${c}">${n}</i>` : ''; return h(x.c1, 'g') + h(x.c2, 's') + h(x.c3, 'b'); };
+/* Zeitplan an die Musik gebunden (ein Song, ca. 85 s): Treffer des Songs bei ca. 81 s = Kronen-Moment */
+const cerT = () => { const a = CER.aud[0]; return (a && !a.paused && a.currentTime > 0) ? a.currentTime : (performance.now() - (CER.t0 || performance.now())) / 1000; };
+async function cerAt(t, live) { while (cerT() < t) { await cerSl(40); if (!live()) return false; } return live(); }
+const CER_CUES = [{ s: 30, sl: 36.5, h: 4.8 }, { s: 42.5, sl: 51, h: 4.8 }, { s: 57, sl: 69.4, h: 5.2 }];
 async function cerGo() {
   const o = db.olympiads.find(x => x.id === CER.oid), r = $('cerRoot'); if (!o || !r) return;
   const tok = ++CER.tok; const live = () => tok === CER.tok && CER.on;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { CER.wl = l; }).catch(() => {}); } catch (e) {}
-  cerAudio(0); cerAudio(1); cerPlay(0);
+  CER.t0 = performance.now(); cerAudio(0); cerPlay(0);
   const arr = ranking(o), top = arr.slice(0, 3), rest = arr.slice(3);
-  r.querySelector('.cstart').remove(); cerCanvas();
+  const cs = r.querySelector('.cstart'); cs.querySelector('button').remove(); cs.style.transition = 'opacity .9s'; cerCanvas();
   const ttl = cerEl('cttl', '', r);
+  if (!await cerAt(3.6, live)) return;
+  cs.style.opacity = 0; await cerSl(900); if (!live()) return; cs.remove();
   /* Teil 1: Platz n bis 4, von unten nach oben */
   if (rest.length) {
     ttl.textContent = 'DIE PLATZIERUNGEN'; ttl.classList.add('on');
     const L = cerEl('clist', '', r), fs = Math.min(3.8, 78 / rest.length * .5);
     L.style.fontSize = fs + 'vmin';
     const rows = rest.map(x => cerEl('crow', `<b>${x.rank}</b><span class="n">${esc(x.p.name)}</span><span class="cm">${cerMedals(x)}</span><span class="p">${x.pts}</span>`, L));
-    await cerSl(700); if (!live()) return;
-    const gap = Math.max(110, Math.min(320, 2800 / rows.length));
+    if (!await cerAt(5.2, live)) return;
+    const gap = Math.max(130, Math.min(420, 6000 / rows.length));
     for (let i = rows.length - 1; i >= 0; i--) { rows[i].classList.add('on'); await cerSl(gap); if (!live()) return; }
-    await cerSl(2600); if (!live()) return;
+    if (!await cerAt(25, live)) return;
     rows.forEach(w => w.classList.add('off')); ttl.classList.remove('on'); await cerSl(900); if (!live()) return; L.remove();
-    if (CER.miss[1] === false && CER.aud[1]) { cerFade(0, 700); await cerSl(500); if (!live()) return; }
   }
-  if (!rest.length || (CER.aud[1] && !CER.miss[1])) cerPlay(1);
+  if (!await cerAt(26.4, live)) return;
+  ttl.textContent = 'DIE TOP 3'; ttl.classList.add('on');
   /* Teil 2: Platz 3, 2, 1 einzeln */
-  const ov = cerEl('cov', '', r), sp = cerEl('csp', '', ov), rk = cerEl('crk', '', ov), dr = cerEl('cdr', '•  •  •', ov), nm = cerEl('cnm', '', ov), pt = cerEl('cpt', '', ov), mm = cerEl('cmed', '', ov), fl = cerEl('cfl', '', r);
+  const ov = cerEl('cov', '', r), sp = cerEl('csp', '', ov), rk = cerEl('crk', '', ov), dr = cerEl('cdr', '•  •  •', ov), nm = cerEl('cnm', '', ov), pt = cerEl('cpt', '', ov), fl = cerEl('cfl', '', r);
   const cols = ['', '#ffd86b', '#dfe4fa', '#e2a46a'];
+  let j = 0;
   for (const idx of [2, 1, 0]) {
-    const x = top[idx]; if (!x) continue; const place = x.rank, k = idx + 1, col = cols[Math.min(3, k)] || '#fff', gold = k === 1;
-    nm.className = 'cnm'; nm.style.opacity = 0; pt.style.opacity = 0; mm.style.opacity = 0; mm.innerHTML = cerMedals(x);
+    const x = top[idx]; if (!x) continue; const cue = CER_CUES[j++] || CER_CUES[2]; const place = x.rank, k = Math.min(3, x.rank), col = cols[k] || '#fff', gold = k === 1;
+    if (!await cerAt(cue.s, live)) return;
+    ttl.classList.remove('on');
+    nm.className = 'cnm'; nm.style.opacity = 0; pt.style.opacity = 0;
     rk.textContent = 'PLATZ ' + place; rk.style.color = col;
     ov.classList.add('on'); await cerSl(900); if (!live()) return;
     sp.style.opacity = 1; dr.style.opacity = 1; dr.className = 'cdr cshake';
-    const pos = [62, 8, 58, 18, 40], roll = [0, 5200, 3600, 2600][Math.min(3, k)], step = roll / pos.length;
+    const roll = Math.max(1.5, cue.sl - (gold ? .9 : 0) - cerT()), cnt = Math.max(5, Math.round(roll / 1.3)), step = roll * 1000 / cnt;
+    const pos = Array.from({ length: cnt }, (_, i) => i === cnt - 1 ? 40 : [62, 8, 58, 18, 50, 12, 56][i % 7]);
     for (const p of pos) { sp.style.left = p + '%'; await cerSl(step); if (!live()) return; }
     sp.style.left = '33%'; dr.className = 'cdr'; dr.style.opacity = 0;
     if (gold) { await cerSl(900); if (!live()) return; }
     fl.className = 'cfl cflash'; nm.textContent = x.p.name; nm.style.color = col; nm.className = 'cnm cslam';
-    pt.textContent = x.pts + ' Punkte'; pt.style.opacity = 1; mm.style.opacity = 1;
+    pt.textContent = x.pts + ' Punkte'; pt.style.opacity = 1;
     const W = r.clientWidth, H = r.clientHeight;
     cerBurst(W / 2, H * .44, col, gold ? 160 : 90); if (gold) { cerConfetti(110, 'cannon'); setTimeout(() => { if (live()) cerBurst(W * .3, H * .4, '#ffd86b', 60); }, 500); setTimeout(() => { if (live()) cerBurst(W * .7, H * .4, '#ffd86b', 60); }, 800); }
-    await cerSl(gold ? 3600 : 2400); if (!live()) return;
+    if (!await cerAt(cue.sl + cue.h, live)) return;
     ov.classList.remove('on'); sp.style.opacity = 0; fl.className = 'cfl'; await cerSl(900); if (!live()) return;
   }
   /* Finale: Treppchen gemeinsam */
+  if (!await cerAt(75.6, live)) return;
   ttl.textContent = 'DIE SIEGER'; ttl.classList.add('on');
-  const spec = [{ i: 1, h: 27, cls: 'silver', left: 8 }, { i: 0, h: 38, cls: 'gold', left: 36.5 }, { i: 2, h: 20, cls: 'bronze', left: 65 }];
+  const spec = [{ i: 1, left: 8 }, { i: 0, left: 36.5 }, { i: 2, left: 65 }];
+  const PH = { 1: [38, 'gold'], 2: [27, 'silver'], 3: [20, 'bronze'] };
   const pod = cerEl('cpod', '', r), floor = cerEl('cfloor', '', r), cones = [8, 36.5, 65].map(l => { const c = cerEl('ccone', '', r); c.style.left = (l - 3.5) + '%'; return c; });
   const cols2 = spec.filter(s => top[s.i]).map(s => {
-    const x = top[s.i], c = cerEl('ccol', '', pod); c.style.left = s.left + '%';
-    const slot = cerEl('cslot' + (s.i === 0 ? ' w' : ''), `${s.i === 0 ? '<div class="ccrown">👑</div>' : ''}<div class="nm">${esc(x.p.name)}</div><div class="pt">${x.pts} Punkte</div><div class="cmed">${cerMedals(x)}</div>`, c);
-    const blk = cerEl('cblk ' + s.cls, `<div class="cnum">${x.rank}</div>`, c); blk.dataset.h = s.h;
+    const x = top[s.i], c = cerEl('ccol', '', pod), ph = PH[Math.min(3, x.rank)]; c.style.left = s.left + '%';
+    const slot = cerEl('cslot' + (x.rank === 1 ? ' w' : ''), `${x.rank === 1 ? '<div class="ccrown">👑</div>' : ''}<div class="nm">${esc(x.p.name)}</div><div class="pt">${x.pts} Punkte</div><div class="cmed">${cerMedals(x)}</div>`, c);
+    const blk = cerEl('cblk ' + ph[1], `<div class="cnum">${x.rank}</div>`, c); blk.dataset.h = ph[0];
     return { slot, blk, crown: slot.querySelector('.ccrown') };
   });
   pod.classList.add('on'); floor.style.opacity = 1; await cerSl(500); if (!live()) return;
@@ -3355,6 +3370,7 @@ async function cerGo() {
   await cerSl(1700); if (!live()) return;
   for (const c of [...cols2].reverse()) { c.slot.classList.add('on'); await cerSl(450); if (!live()) return; }
   await cerSl(500); cols2.forEach(c => c.slot.classList.add('m')); await cerSl(900); if (!live()) return;
+  if (!await cerAt(80.9, live)) return;
   cols2.forEach(c => c.crown && c.crown.classList.add('on'));
   cerConfetti(130, 'cannon');
   o.cerDone = true; save(); olyFinal(o);
@@ -3372,7 +3388,7 @@ async function finishOlympiad() {
   const o = cur();
   if (!await ask({ icon: '🏆', title: 'Zur Siegerehrung?', text: 'Die Olympiade wird beendet. Danach können keine Ergebnisse mehr eingetragen werden.', ok: 'Zur Siegerehrung', cancel: 'Zurück zur Olympiade' })) return;
   const s = curSession(o); if (s && !s.endedAt) s.endedAt = Date.now();
-  o.status = 'finished'; save(); render(); window.scrollTo(0, 0);
+  o.status = 'finished'; save(); location.hash = '#/o/' + o.id + '/ceremony';
 }
 
 /* ============ Plattenschrift (Licht- und Schattenberechnung) ============ */
