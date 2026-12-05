@@ -15,7 +15,7 @@ const clean = (s, n = 40) => String(s == null ? '' : s).replace(/[\u0000-\u001f]
 
 export function setRoster(st, list) {
   const guests = st.roster.filter(r => r.guest);
-  st.roster = (Array.isArray(list) ? list : []).slice(0, 60).map(r => ({
+  st.roster = (Array.isArray(list) ? list : []).slice(0, 60).filter(r => r && typeof r === 'object').map(r => ({
     id: clean(r.id, 24), name: clean(r.name), emoji: clean(r.emoji, 8), color: clean(r.color, 12),
   })).filter(r => r.id && r.name);
   guests.forEach(g => { if (!st.roster.some(r => r.id === g.id)) st.roster.push(g); });
@@ -72,7 +72,7 @@ export function answering(st) {
   for (const g of groups(st)) { const ids = g.ids.filter(i => !wrong.has(i)); if (ids.length) return ids; }
   return [];
 }
-export function markWrong(st, ids) { ids.forEach(i => { if (!st.round.wrong.includes(i)) st.round.wrong.push(i); }); }
+export function markWrong(st, ids) { (Array.isArray(ids) ? ids : []).forEach(i => { if (!st.round.wrong.includes(i)) st.round.wrong.push(i); }); }
 export function wrongNext(st) { markWrong(st, answering(st)); }
 export function resetBuzz(st) { st.round.buzzes = []; st.round.wrong = []; }
 
@@ -190,9 +190,27 @@ export function draftDial(st, rid, v) {
   let n = Number(v); if (!isFinite(n)) return false; n = Math.min(Q.est.max, Math.max(Q.est.min, n));
   Q.drafts = Q.drafts || {}; Q.drafts[rid] = n; return true;
 }
+// Entwurf (Text, Bluff, Reihenfolge): wird beim Schließen als Antwort übernommen, so wie er gerade ist. Leerer Text löscht den Entwurf.
+export function draftAnswer(st, rid, v) {
+  const Q = st.q; if (!Q || !Q.open) return false;
+  if (Q.input === 'dial') return draftDial(st, rid, v);
+  if (!['type', 'bluff', 'sort'].includes(Q.input)) return false;
+  if (Q.input === 'bluff' && (!Q.bl || Q.bl.phase !== 'write')) return false;
+  if (!st.roster.some(r => r.id === rid) || (st.leader && rid === st.leader) || Q.answers[rid] !== undefined) return false;
+  Q.drafts = Q.drafts || {};
+  if (Q.input === 'sort') { const n = (Q.items || []).length; if (!Array.isArray(v) || v.length !== n || !v.every(i => Number.isInteger(i) && i >= 0 && i < n) || new Set(v).size !== n) return false; Q.drafts[rid] = v.slice(); return true; }
+  const x = clean(v, Q.input === 'bluff' ? 120 : 200); if (!x) { delete Q.drafts[rid]; return true; }
+  Q.drafts[rid] = x; return true;
+}
 export const lockQuestion = st => {
   const Q = st.q; if (!Q) return;
-  if (Q.open && Q.input === 'dial' && Q.drafts) { for (const rid of Object.keys(Q.drafts)) if (Q.answers[rid] === undefined && st.roster.some(r => r.id === rid)) Q.answers[rid] = { v: Q.drafts[rid], t: Date.now() }; }
+  if (Q.open && Q.drafts) {
+    for (const rid of Object.keys(Q.drafts)) {
+      if (Q.answers[rid] !== undefined || !st.roster.some(r => r.id === rid)) continue;
+      if (Q.input === 'dial') Q.answers[rid] = { v: Q.drafts[rid], t: Date.now() };
+      else submitAnswer(st, rid, Q.drafts[rid]);
+    }
+  }
   Q.drafts = {}; Q.open = false;
 };
 export const openQuestion = st => { if (st.q) st.q.open = true; };
@@ -205,7 +223,7 @@ export function setQRes(st, r) {
 }
 export function setFinal(st, list) {
   if (!Array.isArray(list)) { st.final = null; return true; }
-  st.final = list.slice(0, 60).map(x => ({ id: clean(x.id, 24), rank: Math.max(1, Math.min(99, Number(x.rank) || 1)), pts: Math.round(Number(x.pts) * 10) / 10 || 0, c: [0, 1, 2].map(i => Math.max(0, Math.min(99, Number(x.c && x.c[i]) || 0))) })).filter(x => x.id);
+  st.final = list.slice(0, 60).filter(x => x && typeof x === 'object').map(x => ({ id: clean(x.id, 24), rank: Math.max(1, Math.min(99, Number(x.rank) || 1)), pts: Math.round(Number(x.pts) * 10) / 10 || 0, c: [0, 1, 2].map(i => Math.max(0, Math.min(99, Number(x.c && x.c[i]) || 0))) })).filter(x => x.id);
   return true;
 }
 export function setQShow(st, q) {
@@ -231,7 +249,7 @@ export function submitAnswer(st, rid, v) {
 /* ---- Spiel läuft: der Spielleiter bekommt die Steuerung ---- */
 export function gameStart(st, rid, title, quiz) {
   if (!st.roster.some(r => r.id === rid)) return false;
-  resetBuzz(st); clearQuestion(st);
+  resetBuzz(st); clearQuestion(st); st.round.open = false;
   st.leader = rid; st.game = { title: clean(title, 60), at: Date.now(), quiz: quiz !== false, share: quiz !== false };
   return true;
 }
@@ -251,7 +269,7 @@ export function resultSet(st, rid, places) {
   st.result = { title: st.game.title, places: p }; gameEnd(st); return true;
 }
 export function resultClear(st) { st.result = null; }
-export function gameEnd(st) { st.prep = null; st.leader = null; st.game = null; resetBuzz(st); clearQuestion(st); st.stage = null; st.stimer = null; }
+export function gameEnd(st) { st.prep = null; st.leader = null; st.game = null; resetBuzz(st); st.round.open = false; clearQuestion(st); st.stage = null; st.stimer = null; }
 export const isLeader = (st, rid) => !!(rid && st.leader && st.leader === rid);
 
 /* ---- Einwurf (geheim hinterlegtes Quiz) ---- */
@@ -315,4 +333,12 @@ export function viewForHost(st, online, hand) {
     q: st.q ? { no: st.q.no, input: st.q.input, open: st.q.open, fast: !!st.q.fast, est: st.q.est || null, zock: st.q.zock || null, zocks: st.q.zocks || null, pk: st.q.pk ? Object.assign(pkView(st, null), { ids: st.q.pk.order.map(id => id), bids: Object.keys(st.q.pk.bids).map(id => ({ id, name: nameOf(st, id), v: st.q.pk.bids[id].v })), hist: st.q.pk.hist.length, ptsById: st.q.pk.pts, curId: st.q.pk.order[st.q.pk.cur] || null }) : null, bl: st.q.bl ? { phase: st.q.bl.phase, fields: st.q.bl.fields.map(f => ({ t: f.t, ok: f.ok, by: f.by.map(id => ({ id, name: nameOf(st, id) })) })), picks: Object.keys(st.q.bl.picks).map(id => ({ id, name: nameOf(st, id), v: st.q.bl.picks[id].v })) } : null,
       answers: Object.keys(st.q.answers).map(id => { const a = st.q.answers[id]; return { id, name: nameOf(st, id), v: a.hand ? ((hand && hand[id]) || null) : a.v, t: a.t }; }).sort((x, y) => x.t - y.t) } : null,
   };
+}
+
+/* Begrenzung pro Verbindung (Token-Eimer): schützt vor Nachrichtenfluten. Normale Nutzung bleibt weit darunter. */
+export const RATE_PLAYER = { cap: 80, per: 40 }, RATE_HOST = { cap: 200, per: 100 };
+export function rateOk(b, host, now) {
+  const r = host ? RATE_HOST : RATE_PLAYER;
+  b.n = Math.min(r.cap, (b.n === undefined ? r.cap : b.n) + (now - (b.t || now)) / 1000 * r.per); b.t = now;
+  if (b.n < 1) return false; b.n -= 1; return true;
 }

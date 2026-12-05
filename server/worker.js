@@ -46,6 +46,8 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.rate = new WeakMap();
+    this.hdraft = { no: 0, d: {} };
     this.st = null;
     this.hand = {};
     this.simg = null;
@@ -129,6 +131,7 @@ export class Room extends DurableObject {
 
   async webSocketMessage(ws, raw) {
     if (typeof raw !== "string" || raw.length > 220000 || !this.st) return;
+    { let b = this.rate.get(ws); if (!b) { b = {}; this.rate.set(ws, b); } if (!L.rateOk(b, this.att(ws).role === "host", Date.now())) return; }
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const now = Date.now();
     if (m.t === "ping") { this.send(ws, { t: "pong", c: m.c, s: now }); return; }
@@ -186,7 +189,14 @@ export class Room extends DurableObject {
           else { const d = Number(m.dur); if (isFinite(d) && d > 0 && d <= 3600) { this.st.stimer = { dur: d, start: now }; changed = true; } }
           break;
         }
-        case "qlock": L.lockQuestion(this.st); changed = true; break;
+        case "qlock": {
+          const Q = this.st.q;
+          if (Q && Q.open && Q.input === "hand" && this.hdraft.no === Q.no) {
+            for (const rid of Object.keys(this.hdraft.d)) { const img = this.hdraft.d[rid]; if (L.submitAnswer(this.st, rid, img) === "hand") { this.hand[rid] = img; await this.ctx.storage.put("h:" + rid, img); } }
+          }
+          this.hdraft = { no: 0, d: {} };
+          L.lockQuestion(this.st); changed = true; break;
+        }
         case "qshow": L.setQShow(this.st, m.q); changed = true; break;
         case "qopen": L.openQuestion(this.st); changed = true; break;
         case "qres": L.setQRes(this.st, m.r); changed = true; break;
@@ -246,7 +256,18 @@ export class Room extends DurableObject {
           else this.send(ws, { t: "error", e: "ans-" + r });
           break;
         }
-        case "draft": { const rid = L.ridOf(this.st, a.dev); if (rid) L.draftDial(this.st, rid, m.v); break; }
+        case "draft": {
+          const rid = L.ridOf(this.st, a.dev); if (!rid) break;
+          const Q = this.st.q;
+          if (m.hand && m.v === "") { if (this.hdraft.no === (Q && Q.no)) delete this.hdraft.d[rid]; }
+          else if (m.hand) {
+            if (Q && Q.open && Q.input === "hand" && !Q.answers[rid] && !(this.st.leader && rid === this.st.leader) && typeof m.v === "string" && m.v.startsWith("data:image/jpeg;base64,") && m.v.length <= L.HAND_MAX) {
+              if (this.hdraft.no !== Q.no) this.hdraft = { no: Q.no, d: {} };
+              this.hdraft.d[rid] = m.v;
+            }
+          } else L.draftAnswer(this.st, rid, m.v);
+          break;
+        }
         case "zock": {
           const rid = L.ridOf(this.st, a.dev); if (!rid) break;
           const r = L.submitZock(this.st, rid, m.bet === undefined ? null : m.bet);
