@@ -351,6 +351,9 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 #cerRoot .cstart button{font-size:4vmin;padding:2vmin 8vmin;border-radius:6vmin;width:auto}
 #cerRoot .cttl{position:absolute;top:5vmin;left:0;right:0;text-align:center;font-size:3.2vmin;letter-spacing:1.2vmin;color:#aab0e0;z-index:5;opacity:0;transition:opacity .8s}
 #cerRoot .cttl.on{opacity:1}
+#cerRoot .ctile{position:absolute;z-index:6;background:url(block-gold.webp) center/100% 100% no-repeat;opacity:0;transform:scale(.55) rotate(var(--r,0deg));transition:opacity .45s,transform .6s cubic-bezier(.2,1.6,.4,1);filter:drop-shadow(0 1vmin 2vmin rgba(0,0,0,.6))}
+#cerRoot .ctile.on{opacity:1;transform:rotate(var(--r,0deg))}
+#cerRoot .ctile.off{opacity:0;transform:scale(.85) rotate(var(--r,0deg));transition:opacity .8s,transform .8s}
 #cerRoot .clist{position:absolute;left:20%;right:20%;top:14vmin;bottom:6vmin;display:flex;flex-direction:column;justify-content:flex-end;gap:1vmin;z-index:5}
 #cerRoot .crow{flex:1 1 0;min-height:0;max-height:9vmin;display:flex;align-items:center;gap:2vmin;padding:0 2.4vmin;border-radius:1.4vmin;background:linear-gradient(90deg,rgba(40,48,120,.9),rgba(26,32,92,.9));box-shadow:0 .4vmin 1.6vmin rgba(0,0,0,.35),inset 0 0 0 .2vmin rgba(255,255,255,.07);opacity:0;transform:translateY(5vmin) scale(.96);transition:opacity .45s,transform .55s cubic-bezier(.2,1.2,.4,1)}
 #cerRoot .crow.on{opacity:1;transform:none}.crow.off{opacity:0;transform:translateY(-3vmin);transition:opacity .7s,transform .7s}
@@ -3313,15 +3316,46 @@ async function cerGo() {
   const arr = ranking(o), top = arr.slice(0, 3), rest = arr.slice(3);
   const cs = r.querySelector('.cstart'); cs.querySelector('button').remove(); cs.style.transition = 'opacity .9s'; cerCanvas();
   const ttl = cerEl('cttl', '', r);
-  if (!await cerAt(3.6, live)) return;
+  /* Spiele-Flächen vorbereiten (goldene Platten wie bei der Spielvorstellung) */
+  const games = (o.games || []).filter(g => g.state === 'played' && g.title).sort((a, b) => (a.no || 0) - (b.no || 0)), tiles = [];
+  const tilesP = (async () => {
+    try { if (document.fonts) await document.fonts.load("40px 'Archivo Black'"); } catch (e) {}
+    const W = r.clientWidth, H = r.clientHeight, n = games.length; if (!n) return;
+    const y0 = H * .14, Ha = H * .82, Wa = W * .94; let best = null;
+    for (let c = 1; c <= n; c++) { const rw = Math.ceil(n / c), w = Math.min(Wa / c, Ha / rw * 900 / 533) * .94; if (!best || w > best.w) best = { c, rw, w }; }
+    const tw = best.w, th = tw * 533 / 900, gx = Wa / best.c, gy = Ha / best.rw;
+    games.forEach((g, i) => {
+      const col = i % best.c, row = Math.floor(i / best.c), inRow = row === best.rw - 1 ? n - row * best.c : best.c, off = (best.c - inRow) * gx / 2;
+      const t = cerEl('ctile', null, r); t.style.width = tw + 'px'; t.style.height = th + 'px';
+      t.style.left = (W * .03 + off + col * gx + (gx - tw) / 2 + (Math.random() - .5) * gx * .06) + 'px';
+      t.style.top = (y0 + row * gy + (gy - th) / 2 + (Math.random() - .5) * gy * .06) + 'px';
+      t.style.setProperty('--r', ((Math.random() - .5) * 5).toFixed(1) + 'deg'); tiles.push(t);
+    });
+    for (let i = 0; i < tiles.length; i++) {
+      try { mountPlateText(tiles[i], fitTitleLines(games[i].title), { ...PLATE_STYLE, size: .7, hmax: .8, q: [[.12, .225], [.88, .14], [.88, .84], [.12, .825]] }); }
+      catch (e) { tiles[i].textContent = games[i].title; tiles[i].style.cssText += ';color:#3a2a00;font-weight:700;display:grid;place-items:center'; }
+      await cerSl(0);
+    }
+  })();
+  if (!await cerAt(3.0, live)) return;
   cs.style.opacity = 0; await cerSl(900); if (!live()) return; cs.remove();
+  await tilesP; if (!live()) return;
+  /* Teil 0: gespielte Spiele nacheinander einblenden */
+  if (tiles.length) {
+    ttl.textContent = 'DIE SPIELE'; ttl.classList.add('on');
+    const order = tiles.map((_, i) => i).sort(() => Math.random() - .5), iv = Math.min(900, 7000 / tiles.length);
+    if (!await cerAt(4.2, live)) return;
+    for (const i of order) { tiles[i].classList.add('on'); await cerSl(iv); if (!live()) return; }
+    if (!await cerAt(13.2, live)) return;
+    tiles.forEach(t => t.classList.add('off')); ttl.classList.remove('on'); await cerSl(1000); if (!live()) return; tiles.forEach(t => t.remove());
+  }
   /* Teil 1: Platz n bis 4, von unten nach oben */
   if (rest.length) {
     ttl.textContent = 'DIE PLATZIERUNGEN'; ttl.classList.add('on');
     const L = cerEl('clist', '', r), fs = Math.min(3.8, 78 / rest.length * .5);
     L.style.fontSize = fs + 'vmin';
     const rows = rest.map(x => cerEl('crow', `<b>${x.rank}</b><span class="n">${esc(x.p.name)}</span><span class="cm">${cerMedals(x)}</span><span class="p">${x.pts}</span>`, L));
-    if (!await cerAt(5.2, live)) return;
+    if (!await cerAt(14.4, live)) return;
     const gap = Math.max(130, Math.min(420, 6000 / rows.length));
     for (let i = rows.length - 1; i >= 0; i--) { rows[i].classList.add('on'); await cerSl(gap); if (!live()) return; }
     if (!await cerAt(25, live)) return;
@@ -3337,7 +3371,7 @@ async function cerGo() {
     const x = top[idx]; if (!x) continue; const cue = CER_CUES[j++] || CER_CUES[2]; const place = x.rank, k = Math.min(3, x.rank), col = cols[k] || '#fff', gold = k === 1;
     if (!await cerAt(cue.s, live)) return;
     ttl.classList.remove('on');
-    nm.className = 'cnm'; nm.style.opacity = 0; pt.style.opacity = 0;
+    nm.className = 'cnm'; nm.style.opacity = 0; pt.style.transition = 'none'; pt.style.opacity = 0; pt.textContent = ''; void pt.offsetWidth; pt.style.transition = '';
     rk.textContent = 'PLATZ ' + place; rk.style.color = col;
     ov.classList.add('on'); await cerSl(900); if (!live()) return;
     sp.style.opacity = 1; dr.style.opacity = 1; dr.className = 'cdr cshake';
