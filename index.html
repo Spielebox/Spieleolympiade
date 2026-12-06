@@ -434,10 +434,10 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .stgf.sz-s{padding:1vmin 1.8vmin;gap:.4vmin;justify-content:center}.stgf.sz-s .stgtime{font-size:5vmin}.stgline{font-size:2.8vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stgline b{color:#7ee09a}
 .ly{flex:1;display:flex;flex-direction:column;gap:var(--g,2vmin);min-height:0}
 .ly-row{display:flex;gap:var(--g,2vmin);flex:0 0 24%;min-height:0}.ly-row.full{flex:1}.ly-row>.ly-c{flex:1}
-.ly-top{display:flex;gap:var(--g,2vmin);flex:0 0 58%;min-height:0}.ly.big .ly-top{flex:0 0 76%}
+.ly-top{display:flex;gap:var(--g,2vmin);flex:0 0 58%;min-height:0}.ly.big .ly-top{flex:1 1 0}.ly.big .ly-q{flex:0 0 14%}.ly.big .ly-img{max-width:80%}
 .ly-img{flex:none;height:100%;max-width:76%;display:flex;min-width:0;min-height:0}.ly-img>img,.ly-img>.mnimg{width:100%;height:100%;object-fit:contain;border-radius:1.4vmin}
 .ly-side,.ly-col{flex:1;display:flex;flex-direction:column;gap:var(--g,2vmin);min-width:0;min-height:0}
-.ly-port{flex-direction:row}.ly-port .ly-img{max-width:60%}
+.ly-port{flex-direction:row}.ly-port .ly-img{max-width:60%}.ly-port.big .ly-img{max-width:74%}.ly-port.big .ly-q{flex:0 0 22%}
 .ly-c{flex:1;display:flex;min-width:0;min-height:0}.ly-c>*{flex:1;min-width:0}
 .ly-q{flex:1;display:flex;min-height:0}.ly-q>*{flex:1}.ly-port .ly-q{flex:0 0 30%}
 .mnstage{--g:6px}.mnimg{background:#3b4486;border-radius:5px;color:#b9bfff;display:flex;align-items:center;justify-content:center;font-size:12px}.mnstage .ly-c .mnc{min-height:0}
@@ -1475,7 +1475,7 @@ function stechPick(plan, note) {
     const ready = () => G.every(g => g.marks.length >= g.need);
     const paint = () => {
       d.innerHTML = `<div class="dbox"><div class="dico">⚔️</div><h3>Stechen</h3><p>Gleichstand. Markiere, wer das Stechen gewonnen hat. Das ist kein Punkt, es zählt nur für die Reihenfolge.</p>
-      ${G.map((g, gi) => `<div style="text-align:left;margin:10px 0 0"><div class="mlab" style="margin:0 0 6px">Gleichstand um ${plc(g)}</div><p class="muted" style="margin:0 0 6px;font-size:13px">${g.need === 1 ? 'Wer gewinnt?' : `Tippe ${g.need} Personen an, zuerst den Besten.`}</p><div class="qchips">${g.items.map(x => { const k = g.marks.indexOf(x.id); return `<button class="qchip${k >= 0 ? ' on' : ''}" data-g="${gi}" data-i="${esc(x.id)}">${k >= 0 ? '⚔' + (g.need > 1 ? (k + 1) + ' ' : ' ') : ''}${esc(x.name)}</button>`; }).join('')}</div></div>`).join('')}
+      ${G.map((g, gi) => `<div style="text-align:left;margin:10px 0 0"><div class="mlab" style="margin:0 0 6px">Gleichstand um ${plc(g)}</div><p class="muted" style="margin:0 0 6px;font-size:13px">${g.need === 1 ? 'Wer gewinnt?' : `Tippe nacheinander ${g.need} Personen an: erst wer ${g.s + 1}. wird, dann ${g.need > 2 ? 'wer ' + (g.s + 2) + '. wird usw.' : 'wer ' + (g.s + 2) + '. wird.'} Wer übrig bleibt, hat verloren.`}</p><div class="qchips">${g.items.map(x => { const k = g.marks.indexOf(x.id); return `<button class="qchip${k >= 0 ? ' on' : ''}" data-g="${gi}" data-i="${esc(x.id)}">${k >= 0 ? '⚔' + (g.need > 1 ? ' Platz ' + (g.s + 1 + k) + ': ' : ' ') : ''}${esc(x.name)}</button>`; }).join('')}</div></div>`).join('')}
       ${note ? `<p class="muted" style="margin:12px 0 0">${esc(note)}</p>` : ''}
       <div class="dbtns"><button data-v="1" ${ready() ? '' : 'disabled'}>Übernehmen</button><button class="sec" data-v="0">Abbrechen</button></div></div>`;
     };
@@ -1851,7 +1851,7 @@ function stBuild(kind, cells, q, img, ar, big) {
   const c = cells.map(x => `<div class="ly-c">${x}</div>`).join('');
   const dyn = q.includes('flex:0 0');
   if (kind === 'land') return `<div class="ly${big ? ' big' : ''}"><div class="ly-top"${dyn && !big ? ' style="flex:1"' : ''}><div class="ly-img" style="aspect-ratio:${ar}">${img}</div><div class="ly-side">${c}</div></div>${q}</div>`;
-  if (kind === 'port') return `<div class="ly ly-port"><div class="ly-img" style="aspect-ratio:${ar}">${img}</div><div class="ly-col">${c}${q}</div></div>`;
+  if (kind === 'port') return `<div class="ly ly-port${big ? ' big' : ''}"><div class="ly-img" style="aspect-ratio:${ar}">${img}</div><div class="ly-col">${c}${q}</div></div>`;
   return `<div class="ly"><div class="ly-row"${dyn ? ' style="flex:1"' : ''}>${c}</div>${q}</div>`;
 }
 function stEditor(z) {
@@ -1918,7 +1918,8 @@ function stToggleQr() { QZ.d.stqr = QZ.d.stqr === false ? true : false; qzSave()
 function stCopy() { try { navigator.clipboard.writeText(stageLink()); toast('Link kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } }
 function stTimer(s) { if (!bzSend(s ? { t: 'stimer', dur: s } : { t: 'stimer', stop: true })) toast('Keine Verbindung'); }
 function qzSnd(k) { QZ.d.stg = QZ.d.stg || {}; if (k === 'again') QZ.d.stg.sndAt = Date.now(); else QZ.d.stg.sndOff = Date.now(); qzSave(); rr(); }
-function qzGridNext() { QZ.d.stg = QZ.d.stg || {}; const g = QZ.d.stg, z = getQuiz(QZ.id), q = z && z.questions[Math.min(QZ.d.idx, z.questions.length - 1)], mx = q && q.fx ? (q.fx.n || 4) ** 2 : 16; const cur = g.gstepAt === g.fxAt ? g.gstep || 0 : 0; g.gstepAt = g.fxAt; g.gstep = Math.min(mx, cur + 1); qzSave(); rr(); }
+function qzZockActive() { const Z = (BZ.view && BZ.view.q && BZ.view.q.zocks) || {}; return Object.values(Z).some(z => !z.pass); }
+function qzGridNext() { if (qzZockActive()) { toast('Es zockt jemand. Das Bild bleibt stehen.'); return; } QZ.d.stg = QZ.d.stg || {}; const g = QZ.d.stg, z = getQuiz(QZ.id), q = z && z.questions[Math.min(QZ.d.idx, z.questions.length - 1)], mx = q && q.fx ? (q.fx.n || 4) ** 2 : 16; const cur = g.gstepAt === g.fxAt ? g.gstep || 0 : 0; g.gstepAt = g.fxAt; g.gstep = Math.min(mx, cur + 1); qzSave(); rr(); }
 function qzFxDone() { QZ.d.stg = QZ.d.stg || {}; QZ.d.stg.fxDone = true; qzSave(); rr(); }
 function qzPress() {
   if (!BZ.code) { toast('Öffne zuerst die Bühne'); return; }
@@ -2126,7 +2127,7 @@ function stgFx() {
   cancelAnimationFrame(STG.fxRaf);
   const S = STG.s, f = S && S.q && S.q.fx && !S.done && S.q ? S.q.fx : null, w = document.querySelector('.fxw');
   if (!f || !w) return;
-  const Bz = S.buzz, hold = !!(Bz && Bz.mode === 'buzz' && Bz.order && Bz.order.some(x => !x.wrong)), now = performance.now();
+  const Bz = S.buzz, hold = !!((Bz && Bz.mode === 'buzz' && Bz.order && Bz.order.some(x => !x.wrong)) || (S.q.zock && S.q.zock.length && !f.done)), now = performance.now();
   let eFx = now - (STG.fx0 || 0);
   if (hold) { if (STG.fxHold == null) STG.fxHold = eFx; eFx = STG.fxHold; }
   else if (STG.fxHold != null) { STG.fx0 = now - STG.fxHold; STG.fxHold = null; eFx = now - STG.fx0; }
@@ -2587,9 +2588,10 @@ function pbHandSend() {
 }
 function pbSortPaint() {
   const Q = PB.state && PB.state.q, L = $('sortL'); if (!Q || !L) return; pbDraftSort();
-  L.innerHTML = PB.ord.map((j, k) => `<div class="sortit" data-k="${k}" style="display:flex;align-items:center;gap:8px;background:var(--card,#1c2150);border:1px solid var(--line,#3a4285);border-radius:12px;padding:10px 12px;margin-bottom:8px;touch-action:none"><span class="sorth" data-k="${k}" style="font-size:22px;padding:4px 8px;cursor:grab;touch-action:none">☰</span><b style="min-width:18px">${k + 1}</b><span style="flex:1">${esc(Q.items[j])}</span><button class="sec" style="padding:6px 10px" onclick="pbSortMv(${k},-1)" aria-label="Nach oben">▲</button><button class="sec" style="padding:6px 10px" onclick="pbSortMv(${k},1)" aria-label="Nach unten">▼</button></div>`).join('');
-  L.querySelectorAll('.sorth').forEach(h => {
+  L.innerHTML = PB.ord.map((j, k) => `<div class="sortit" data-k="${k}" style="display:flex;align-items:center;gap:8px;background:var(--card,#1c2150);border:1px solid var(--line,#3a4285);border-radius:12px;padding:10px 12px;margin-bottom:8px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none"><span class="sorth" data-k="${k}" style="font-size:22px;padding:4px 8px;cursor:grab;touch-action:none">☰</span><b style="min-width:18px">${k + 1}</b><span style="flex:1">${esc(Q.items[j])}</span><button class="sec" style="padding:6px 10px" onclick="pbSortMv(${k},-1)" aria-label="Nach oben">▲</button><button class="sec" style="padding:6px 10px" onclick="pbSortMv(${k},1)" aria-label="Nach unten">▼</button></div>`).join('');
+  L.querySelectorAll('.sortit').forEach(h => {
     h.onpointerdown = e => {
+      if (e.target.closest('button')) return;
       e.preventDefault(); let k = Number(h.dataset.k); const items = [...L.children], H = items[0].getBoundingClientRect().height + 8, y0 = e.clientY, el = items[k];
       el.style.position = 'relative'; el.style.zIndex = 5; el.style.opacity = '.85'; try { h.setPointerCapture(e.pointerId); } catch (x) { logErr(x); }
       h.onpointermove = ev => { el.style.transform = `translateY(${ev.clientY - y0}px)`; };
@@ -2667,7 +2669,7 @@ function pbPaintQ(el, s, me, dot) {
   else if (Q.input === 'type') body = `<input id="bzT" class="bzin" placeholder="Deine Antwort" maxlength="200" enterkeyhint="send" autocomplete="off" oninput="pbDraftT()" onkeydown="if(event.key==='Enter')pbText()"><button class="bzsend" onclick="pbText()">Senden</button>`;
   else if (Q.input === 'sort') {
     PB.ord = Q.items.map((_, i) => i);
-    body = `<div class="muted" style="text-align:center;margin:-4px 0 8px">Ziehe an ☰ oder nutze die Pfeile</div><div id="sortL"></div><button class="bzsend" onclick="pbSortSend()">Einloggen</button>`;
+    body = `<div class="muted" style="text-align:center;margin:-4px 0 8px">Ziehe eine Zeile oder nutze die Pfeile</div><div id="sortL"></div><button class="bzsend" onclick="pbSortSend()">Einloggen</button>`;
   } else if (Q.input === 'dial') {
     const E = Q.est, mid = Math.round((E.min + E.max) / 2 / E.step) * E.step;
     body = `<div class="bzval" id="bzV"></div>
