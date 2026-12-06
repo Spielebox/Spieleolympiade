@@ -872,8 +872,8 @@ function wofData() {
     const rk = ranking(o); games += o.games.filter(g => g.state === 'played').length;
     rk.forEach(x => {
       const k = x.p.pid || 'n:' + String(x.p.name).toLowerCase();
-      const e = P[k] || (P[k] = { name: x.p.name, g: 0, s: 0, b: 0, w: 0, best: 0, bestO: [] });
-      e.name = x.p.name; e.g += x.c1; e.s += x.c2; e.b += x.c3;
+      const e = P[k] || (P[k] = { name: x.p.name, g: 0, s: 0, b: 0, w: 0, best: 0, bestO: [], n: 0 });
+      e.name = x.p.name; e.n++; e.g += x.c1; e.s += x.c2; e.b += x.c3;
       if (x.rank === 1 && x.pts > 0) e.w++;
       if (x.pts > e.best) { e.best = x.pts; e.bestO = [o.name || 'Olympiade']; }
     });
@@ -884,13 +884,13 @@ function wofData() {
   const key = e => e.w + '|' + e.g + '|' + e.s + '|' + e.b;
   list.forEach(e => { e.rank = list.findIndex(y => key(y) === key(e)) + 1; });
   const max = f => { const m = Math.max(0, ...list.map(f)); return { m, names: list.filter(e => f(e) === m).map(e => e.name) }; };
-  return { done, list, games, close, rec: { w: max(e => e.w), g: max(e => e.g), best: max(e => e.best) } };
+  return { done, list, games, close, rec: { w: max(e => e.w), g: max(e => e.g), best: max(e => e.best), n: max(e => e.n) } };
 }
 function viewWall(oid) {
   if (oid) return viewWallOly(oid);
   const D = wofData(), head = `<a class="back" href="#/">‹ Hauptmenü</a><div class="wf-hero"><div class="t">👑 Wall of Fame</div>`;
   if (!D.done.length) return head + `<div class="muted">Noch nichts hier</div></div><div class="empty">Sobald eine Olympiade beendet ist, erscheinen hier Sieger und Rekorde.</div>`;
-  const row = e => `<div class="wf-row"><span class="rk ${e.w ? 'g' : ''}">${e.rank}</span><span class="nm">${esc(e.name)}</span><span class="wf-sl">${e.w ? wofTrophy() + e.w : '<span class="muted">–</span>'}</span><span style="white-space:nowrap"><span class="wf-m g">${e.g}</span><span class="wf-m s">${e.s}</span><span class="wf-m b">${e.b}</span></span></div>`;
+  const row = e => `<div class="wf-row"><span class="rk ${e.w ? 'g' : ''}">${e.rank}</span><span class="nm">${esc(e.name)}<span class="muted" style="display:block;font-size:11px;line-height:1.2">${e.n} ${e.n === 1 ? 'Teilnahme' : 'Teilnahmen'}</span></span><span class="wf-sl">${e.w ? wofTrophy() + e.w : '<span class="muted">–</span>'}</span><span style="white-space:nowrap"><span class="wf-m g">${e.g}</span><span class="wf-m s">${e.s}</span><span class="wf-m b">${e.b}</span></span></div>`;
   const shown = WOF.all ? D.list : D.list.slice(0, 3);
   const rec = (l, r) => `<div class="wf-row"><span class="nm" style="white-space:normal">${l}</span><span style="color:var(--gold2);text-align:right">${r}</span></div>`;
   const R = D.rec, pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
@@ -902,6 +902,7 @@ function viewWall(oid) {
   <div class="card"><h2 style="margin:0 0 6px">Rekorde</h2>
     ${R.w.m ? rec('Meiste Olympiasiege', wofNames(R.w.names) + ' · ' + R.w.m) : ''}
     ${R.g.m ? rec('Meiste Spielsiege', wofNames(R.g.names) + ' · ' + R.g.m) : ''}
+    ${R.n.m > 1 ? rec('Meiste Teilnahmen', wofNames(R.n.names) + ' · ' + R.n.m) : ''}
     ${R.best.m ? rec('Höchste Punktzahl', wofNames(R.best.names) + ' · ' + R.best.m) : ''}
     ${D.close ? rec('Knappster Sieg', esc(D.close.name) + ' · ' + (D.close.d ? pl(D.close.d, 'Punkt', 'Punkte') : 'punktgleich')) : ''}</div>
   <div class="card"><h2 style="margin:0 0 6px">Olympiaden</h2>
@@ -1531,7 +1532,7 @@ function viewQuizRun(id) {
   const z = getQuiz(id);
   if (!z) return `${mhead('Quiz')}<div class="empty">Dieses Quiz gibt es nicht mehr.</div>`;
   if (QZ.id !== id) qzLoad(id);
-  if (!BZ.code) { try { const sv = JSON.parse(sessionStorage.getItem('spieleolympiade.leader') || 'null'); if (sv && sv.id === id && sv.code) Object.assign(BZ, { code: sv.code, srv: sv.srv, leader: true, key: null, view: null, everOn: false, rosterKey: '', status: 'off', retry: 0, closing: false }); } catch (e) { logErr(e); } }
+  if (!BZ.leader) { try { const sv = JSON.parse(sessionStorage.getItem('spieleolympiade.leader') || 'null'); if (sv && sv.id === id && sv.code) Object.assign(BZ, { code: sv.code, srv: sv.srv, leader: true, key: null, view: null, everOn: false, rosterKey: '', status: 'off', retry: 0, closing: false }); } catch (e) { logErr(e); } }
   const d = QZ.d, n = z.questions.length;
   setTimeout(() => { if (BZ.code && !BZ.ws && BZ.status !== 'connecting') bzConnect(); else if (BZ.ws) { bzSendRoster(); qzStageSync(); } }, 0);
   const free = !!(z.from && z.from.free);
