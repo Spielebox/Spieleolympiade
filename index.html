@@ -413,7 +413,8 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .stgo b{min-width:calc(4vmin*var(--u,1));height:calc(4vmin*var(--u,1));border-radius:50%;background:#2c3160;display:grid;place-items:center;font-size:calc(2.4vmin*var(--u,1))}
 .stgo.first{background:#16391f;color:#bff0c9;font-size:calc(4.6vmin*var(--u,1))}.stgo.first b{background:#3d9a4f;color:#fff}
 .stgrows{--u:1;flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(var(--c,1),minmax(0,1fr));gap:calc(1vmin*var(--u));align-content:start}
-.stgrows .stgo{min-width:0;line-height:1.2}.stgrows .stgo span:not(.pts){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stgrows .stgo{min-width:0;line-height:1.2}
+.stgrows + .stgsm{font-size:1.9vmin}.stgrows .stgo span:not(.pts){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stgo.wr2{background:#3a1620;color:#ffb3bf;box-shadow:0 0 0 calc(.5vmin*var(--u,1)) #d14b63}.stgo.wr2 b{background:#d14b63;color:#fff}
 @keyframes stgWr{0%,75%{opacity:1}100%{opacity:0}}
 .stgo.wr{background:#3a1620;color:#ffb3bf;text-decoration:line-through}
@@ -2162,7 +2163,7 @@ function stgFitRows() {
     const n = g.children.length; if (!n) return;
     const set = (c, u) => { g.style.setProperty('--c', c); g.style.setProperty('--u', u); };
     const fits = () => g.scrollHeight <= g.clientHeight + 1 && [...g.children].every(c => c.scrollWidth <= c.clientWidth + 1) && [...g.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth + 1);
-    const max = n === 1 ? 1 : 1.3, MIN = 0.3; let best = null;
+    const max = n <= 2 ? 2.8 : n <= 4 ? 1.9 : 1.3, MIN = 0.3; let best = null;
     for (let c = 1; c <= Math.min(3, n); c++) {
       let u = null; set(c, max);
       if (fits()) u = max; else { set(c, MIN); if (fits()) { let lo = MIN, hi = max; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; set(c, m); if (fits()) lo = m; else hi = m; } u = lo; } }
