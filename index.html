@@ -409,13 +409,17 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .mnc .grip{position:absolute;top:1px;left:4px;font-size:11px;opacity:.7}.mnc small{font-size:9px;opacity:.8}.mnc.sel{background:#d9b45a;color:#2c2200}
 .stgf{background:#151a3a;border:1px solid #2c3160;border-radius:2.4vmin;padding:2vmin 2.4vmin;overflow:hidden;display:flex;flex-direction:column;gap:1vmin;min-height:0}
 .stgh{font-size:2.2vmin;letter-spacing:.08em;text-transform:uppercase;color:#8b90bd;flex:none}
-.stgo{display:flex;align-items:center;gap:1.6vmin;font-size:3.4vmin;padding:.9vmin 1.4vmin;border-radius:1.4vmin;background:#1d2350}
-.stgo b{min-width:4vmin;height:4vmin;border-radius:50%;background:#2c3160;display:grid;place-items:center;font-size:2.4vmin}
-.stgo.first{background:#16391f;color:#bff0c9;font-size:4.6vmin}.stgo.first b{background:#3d9a4f;color:#fff}
+.stgo{display:flex;align-items:center;gap:calc(1.6vmin*var(--u,1));font-size:calc(3.4vmin*var(--u,1));padding:calc(.9vmin*var(--u,1)) calc(1.4vmin*var(--u,1));border-radius:calc(1.4vmin*var(--u,1));background:#1d2350}
+.stgo b{min-width:calc(4vmin*var(--u,1));height:calc(4vmin*var(--u,1));border-radius:50%;background:#2c3160;display:grid;place-items:center;font-size:calc(2.4vmin*var(--u,1))}
+.stgo.first{background:#16391f;color:#bff0c9;font-size:calc(4.6vmin*var(--u,1))}.stgo.first b{background:#3d9a4f;color:#fff}
+.stgrows{--u:1;flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(var(--c,1),minmax(0,1fr));gap:calc(1vmin*var(--u));align-content:start}
+.stgrows .stgo{min-width:0;line-height:1.2}.stgrows .stgo span:not(.pts){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stgo.wr2{background:#3a1620;color:#ffb3bf;box-shadow:0 0 0 calc(.5vmin*var(--u,1)) #d14b63}.stgo.wr2 b{background:#d14b63;color:#fff}
+@keyframes stgWr{0%,75%{opacity:1}100%{opacity:0}}
 .stgo.wr{background:#3a1620;color:#ffb3bf;text-decoration:line-through}
-.stgo.pl{padding:1vmin 1.8vmin;gap:2vmin}.stgo.pl b{min-width:5vmin;height:5vmin;font-size:2.8vmin;background:#2c3160;color:#c9ceff}.stgo.pl .nmx{font-weight:500;font-size:3.8vmin;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stgo.pl .pts{margin-left:auto;font-size:5vmin;font-weight:800;color:#f2c55c;font-variant-numeric:tabular-nums;padding-left:1.5vmin}
-.stgo.pl.dense{padding:.5vmin 1.6vmin}.stgo.pl.dense b{min-width:3.6vmin;height:3.6vmin;font-size:2.2vmin}.stgo.pl.dense .nmx{font-size:3vmin}.stgo.pl.dense .pts{font-size:3.8vmin}
-.stgo.pl.top{background:#2e2a12;box-shadow:inset 0 0 0 .35vmin #d9b45a}.stgo.pl.top b{background:#d9b45a;color:#2a2108}.stgo.pl.top .nmx{font-weight:700}
+.stgo.pl{padding:calc(1vmin*var(--u,1)) calc(1.8vmin*var(--u,1));gap:calc(2vmin*var(--u,1))}.stgo.pl b{min-width:calc(5vmin*var(--u,1));height:calc(5vmin*var(--u,1));font-size:calc(2.8vmin*var(--u,1));background:#2c3160;color:#c9ceff}.stgo.pl .nmx{font-weight:500;font-size:calc(3.8vmin*var(--u,1));min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stgo.pl .pts{margin-left:auto;font-size:calc(5vmin*var(--u,1));font-weight:800;color:#f2c55c;font-variant-numeric:tabular-nums;padding-left:calc(1.5vmin*var(--u,1))}
+.stgo.pl.dense{padding:calc(.5vmin*var(--u,1)) calc(1.6vmin*var(--u,1))}.stgo.pl.dense b{min-width:calc(3.6vmin*var(--u,1));height:calc(3.6vmin*var(--u,1));font-size:calc(2.2vmin*var(--u,1))}.stgo.pl.dense .nmx{font-size:calc(3vmin*var(--u,1))}.stgo.pl.dense .pts{font-size:calc(3.8vmin*var(--u,1))}
+.stgo.pl.top{background:#2e2a12;box-shadow:inset 0 0 0 calc(.35vmin*var(--u,1)) #d9b45a}.stgo.pl.top b{background:#d9b45a;color:#2a2108}.stgo.pl.top .nmx{font-weight:700}
 .stgl{display:inline-block;margin-right:2.2vmin;white-space:nowrap}.stgl i{font-style:normal;color:#8b90bd;font-size:.85em;margin-right:.4vmin}.stgl em{font-style:normal;font-weight:800;color:#f2c55c}
 .pname{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:46px;font-size:18px;font-weight:600;cursor:pointer}.pname small{flex-basis:100%}
 .pnum{min-width:48px;text-align:center;font-size:28px;font-weight:800;color:var(--gold2,#f2c55c);font-variant-numeric:tabular-nums}
@@ -2060,20 +2064,20 @@ function stgField(f, S, sz) {
   if (f === 'buzzer') {
     const B = S.buzz; let c = '';
     if (!B) c = '';
-    else if (B.mode === 'buzz') c = B.order.length ? B.order.slice(0, 5).map((b, i) => `<div class="stgo${i === 0 ? ' first' : ''}${b.wrong ? ' wr' : ''}"><b>${b.rank}</b><span>${esc(b.name)}</span></div>`).join('') : `<div class="stgbig">${B.open ? 'Buzzer bereit' : 'Buzzer gesperrt'}</div>`;
+    else if (B.mode === 'buzz') c = stgBuzzRows(B);
     else if (!B.sent) c = `<div class="stgbig">Antworten kommen gleich</div>`;
-    else if (B.res) c = B.res.map((r, i) => `<div class="stgo${r.ok === true ? ' first' : r.ok === false ? ' wr' : ''}">${B.fast ? `<b>${i + 1}</b>` : ''}<span>${esc(r.name)}</span><span style="margin-left:auto">${esc(r.txt)}${r.dev ? ` <small>(${esc(r.dev)} daneben)</small>` : ''}</span></div>`).join('');
-    else if (B.fast && B.ord && B.ord.length) c = B.ord.slice(0, 6).map((n, i) => `<div class="stgo${i === 0 ? ' first' : ''}"><b>${i + 1}</b><span>${esc(n)}</span></div>`).join('') + `<div class="stgsm">${B.open ? B.got + ' von ' + B.total + ' eingeloggt' : 'Antworten gesperrt'}</div>`;
+    else if (B.res) c = '<div class="stgrows">' + B.res.map((r, i) => `<div class="stgo${r.ok === true ? ' first' : r.ok === false ? ' wr' : ''}">${B.fast ? `<b>${i + 1}</b>` : ''}<span>${esc(r.name)}</span><span style="margin-left:auto">${esc(r.txt)}${r.dev ? ` <small>(${esc(r.dev)} daneben)</small>` : ''}</span></div>`).join('') + '</div>';
+    else if (B.fast && B.ord && B.ord.length) c = '<div class="stgrows">' + B.ord.slice(0, 6).map((n, i) => `<div class="stgo${i === 0 ? ' first' : ''}"><b>${i + 1}</b><span>${esc(n)}</span></div>`).join('') + '</div>' + `<div class="stgsm">${B.open ? B.got + ' von ' + B.total + ' eingeloggt' : 'Antworten gesperrt'}</div>`;
     else c = `<div class="stgbig">${B.got} von ${B.total}</div><div class="stgsm">${B.open ? 'haben geantwortet' : 'Antworten gesperrt'}</div>`;
     if (sm && B && B.mode === 'ans' && B.fast && B.ord && B.ord.length && !B.res) c = `<div class="stgline">${B.ord.slice(0, 4).map((n, i) => (i + 1) + ' ' + esc(n)).join(' · ')}</div>`;
-    if (sm && B && B.mode === 'buzz') c = B.order.length ? `<div class="stgline"><b>1</b> ${esc(B.order[0].name)}${B.order.length > 1 ? ' · +' + (B.order.length - 1) : ''}</div>` : `<div class="stgline">${B.open ? 'bereit' : 'gesperrt'}</div>`;
+    if (sm && B && B.mode === 'buzz') { const ok = B.order.filter(b => !b.wrong); c = ok.length ? `<div class="stgline"><b>1</b> ${esc(ok[0].name)}${ok.length > 1 ? ' · +' + (ok.length - 1) : ''}</div>`   : `<div class="stgline">${B.open ? 'bereit' : 'gesperrt'}</div>`; }
     return `<div class="stgf sz-${sz}"><div class="stgh">${B && B.mode === 'ans' ? 'Antworten' : 'Buzzer'}</div>${c}</div>`;
   }
   if (f === 'timer') return `<div class="stgf sz-${sz}"><div class="stgh">Timer</div><div class="stgT stgtime">${stgTimeTxt()}</div></div>`;
   const line = a => a.slice(0, 6).map((x, i) => `<span class="stgl"><i>${i + 1}</i> ${esc(x.name)} <em>${x.k != null ? fmtp(x.k) : fmtp(x.p)}</em></span>`).join('') || 'Noch keine Punkte';
   if (sm && (f === 'points' || f === 'total')) return `<div class="stgf sz-s"><div class="stgh">${f === 'points' ? 'Punkte' : 'Gesamtstand'}</div><div class="stgline">${line(S.pts)}</div></div>`;
-  if (f === 'points') return `<div class="stgf sz-${sz}"><div class="stgh">Punkte</div>${S.pts.slice(0, 12).map((x, i) => `<div class="stgo pl${S.pts.length > 6 ? ' dense' : ''}${i === 0 && x.p > 0 ? ' top' : ''}"><b>${i + 1}</b><span class="nmx">${esc(x.name)}</span><span class="pts">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div>`;
-  if (f === 'total') return `<div class="stgf sz-${sz}"><div class="stgh">Gesamtstand</div>${S.pts.slice(0, 12).map((x, i) => `<div class="stgo pl${S.pts.length > 6 ? ' dense' : ''}${i === 0 && x.p > 0 ? ' top' : ''}"><b>${i + 1}</b><span class="nmx">${esc(x.name)}</span><span class="pts">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div>`;
+  if (f === 'points') return `<div class="stgf sz-${sz}"><div class="stgh">Punkte</div><div class="stgrows">${S.pts.slice(0, 12).map((x, i) => `<div class="stgo pl${S.pts.length > 6 ? ' dense' : ''}${i === 0 && x.p > 0 ? ' top' : ''}"><b>${i + 1}</b><span class="nmx">${esc(x.name)}</span><span class="pts">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div></div>`;
+  if (f === 'total') return `<div class="stgf sz-${sz}"><div class="stgh">Gesamtstand</div><div class="stgrows">${S.pts.slice(0, 12).map((x, i) => `<div class="stgo pl${S.pts.length > 6 ? ' dense' : ''}${i === 0 && x.p > 0 ? ' top' : ''}"><b>${i + 1}</b><span class="nmx">${esc(x.name)}</span><span class="pts">${x.k != null ? fmtp(x.k) : fmtp(x.p)}</span></div>`).join('') || '<div class="stgsm">Noch keine Punkte</div>'}</div></div>`;
   return '';
 }
 const STG_WAIT_FIRST = ['Gleich geht es los', 'Gleich kommt die erste Frage', 'Macht euch bereit'];
@@ -2139,8 +2143,37 @@ function stgPaint() {
   const main = S.done || S.free ? `<div class="ly"><div class="ly-row full">${cells.map(c => `<div class="ly-c">${c}</div>`).join('')}</div></div>` : stBuild(kind, cells, qh, img, ar, !!S.big);
   el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.free ? '' : S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : S.qm ? 'Quizmaster' : ''}</span><button class="stwl" onclick="stgWlTog()">${STG.wl ? '☀ Display bleibt an' : '☾ Display darf ausgehen'}</button></div>
   <div class="stgmain">${main}</div>`;
-  stgTick(); stgFx(); stgFit();
+  stgTick(); stgFx(); stgFitRows(); stgFit();
 }
+function stgBuzzRows(B) {
+  const now = Date.now(); STG.wrSeen = STG.wrSeen || {}; const idx = (STG.s && STG.s.idx) || 0; let nxt = 0; const list = [];
+  const okR = [...new Set(B.order.filter(b => !b.wrong).map(b => b.rank))];
+  const hasAns = B.order.some(b => b.ans && !b.wrong); let first = true;
+  B.order.forEach(b => {
+    if (b.wrong) { const k = idx + '|' + b.name + '|' + b.rank; if (!(k in STG.wrSeen)) STG.wrSeen[k] = now; const el = now - STG.wrSeen[k]; if (el < 2000) { list.push(`<div class="stgo wr2" style="animation:stgWr 2s linear forwards;animation-delay:-${el}ms"><b>✗</b><span>${esc(b.name)}</span></div>`); nxt = Math.max(nxt, 2000 - el); } return; }
+    const g = hasAns ? !!b.ans : first; first = false;
+    list.push(`<div class="stgo${g ? ' first' : ''}"><b>${okR.indexOf(b.rank) + 1}</b><span>${esc(b.name)}</span></div>`);
+  });
+  clearTimeout(STG.wrT); if (nxt > 0) STG.wrT = setTimeout(() => { if (STG.s) stgPaint(); }, nxt + 30);
+  return list.length ? `<div class="stgrows">${list.slice(0, 6).join('')}</div>` : `<div class="stgbig">${B.open ? 'Buzzer bereit' : 'Buzzer gesperrt'}</div>`;
+}
+function stgFitRows() {
+  document.querySelectorAll('#stg .stgrows').forEach(g => {
+    const n = g.children.length; if (!n) return;
+    const set = (c, u) => { g.style.setProperty('--c', c); g.style.setProperty('--u', u); };
+    const fits = () => g.scrollHeight <= g.clientHeight + 1 && [...g.children].every(c => c.scrollWidth <= c.clientWidth + 1) && [...g.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth + 1);
+    const max = n === 1 ? 1 : 1.3, MIN = 0.3; let best = null;
+    for (let c = 1; c <= Math.min(3, n); c++) {
+      let u = null; set(c, max);
+      if (fits()) u = max; else { set(c, MIN); if (fits()) { let lo = MIN, hi = max; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; set(c, m); if (fits()) lo = m; else hi = m; } u = lo; } }
+      if (u != null && (!best || u > best.u * 1.12)) best = { c, u };
+    }
+    if (!best) best = { c: Math.min(3, n), u: MIN };
+    set(best.c, best.u);
+  });
+}
+window.addEventListener('resize', () => { if (document.querySelector('#stg .stgrows')) stgFitRows(); });
+try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (document.querySelector('#stg .stgrows')) stgFitRows(); }); } catch (e) { logErr(e); }
 function stgFit() {
   const inn = document.querySelector('#stg .stgq.qc .stgqin'), z = inn && inn.firstElementChild; if (!inn || !z) return;
   z.style.zoom = '';
