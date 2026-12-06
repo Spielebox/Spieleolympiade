@@ -415,6 +415,8 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .stgrows{--u:1;flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(var(--c,1),minmax(0,1fr));gap:calc(1vmin*var(--u));align-content:start}
 .stgrows .stgo{min-width:0;line-height:1.2}
 .stgrows + .stgsm{font-size:1.9vmin}.stgrows .stgo span:not(.pts){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qgrid{display:grid;width:100%;max-width:320px;aspect-ratio:4/3;background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#1d2350;border-radius:10px;overflow:hidden;margin-top:8px}.qgrid div{border:1px solid rgba(255,255,255,.6);display:grid;place-items:center;font-weight:700;color:#2a2108;cursor:pointer}.qgrid div.l{background:rgba(217,180,90,.85)}
+.stgf.spot{border-color:#d9b45a}.stgspot{margin:auto;text-align:center;font-weight:700;font-size:7vmin;line-height:1.2;overflow:hidden;word-break:break-word;padding:1vmin}.stgspimg{flex:1;min-height:0;max-width:100%;object-fit:contain;background:#fff;border-radius:1.4vmin}
 .stgo.wr2{background:#3a1620;color:#ffb3bf;box-shadow:0 0 0 calc(.5vmin*var(--u,1)) #d14b63}.stgo.wr2 b{background:#d14b63;color:#fff}
 @keyframes stgWr{0%,75%{opacity:1}100%{opacity:0}}
 .stgo.wr{background:#3a1620;color:#ffb3bf;text-decoration:line-through}
@@ -1305,9 +1307,10 @@ function viewQEdit(z, q) {
     <button class="qchip${hasM === 'audio' ? ' on' : ''}" onclick="qPick('audio')">Ton</button>
     <button class="qchip${hasM === 'none' ? ' on' : ''}" onclick="qMediaOff()">Keins</button>
   </div>
-  ${m ? (m.kind === 'image' ? `<img src="${m.data}" alt="" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:10px;display:block">` : `<audio controls src="${m.data}" style="width:100%;margin-top:10px"></audio>`) : ''}
-  ${m && m.kind === 'image' ? `<div class="mlab">Verfremdung auf der Bühne</div>${chipRow([['off', 'Aus'], ['blur', 'Unscharf'], ['zoom', 'Hineingezoomt'], ['pixel', 'Grobpixelig']], (q.fx && q.fx.mode) || 'off', 'qFx')}
-  ${q.fx && q.fx.mode ? `<label>Sekunden bis zum Originalbild</label><input inputmode="numeric" value="${q.fx.dur || 12}" oninput="qFxDur(this.value)"><p class="muted" style="margin:6px 0 0">Das Bild beginnt so stark verfremdet, dass man kaum etwas erkennt, und wird in dieser Zeit klar. Es startet, wenn du die Frage auf der Bühne zeigst.</p>` : ''}` : ''}`}
+  ${m ? (m.kind === 'image' ? `<img src="${m.data}" alt="" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:10px;display:block">` : `<audio controls src="${m.data}" style="width:100%;margin-top:10px"></audio><div class="${m.data.length <= 680000 ? 'ok' : 'warn'}">${Math.round(m.data.length * 0.75 / 1024)} KB · ${m.data.length <= 680000 ? 'Passt für die Bühne (bis 500 KB). Der Ton spielt dort automatisch beim Zeigen der Frage.' : 'Zu groß für die Bühne (über 500 KB). Der Ton spielt nur auf deinem Gerät.'}</div>`) : ''}
+  ${m && m.kind === 'image' ? `<div class="mlab">Verfremdung auf der Bühne</div>${chipRow([['off', 'Aus'], ['blur', 'Unscharf'], ['zoom', 'Hineingezoomt'], ['pixel', 'Grobpixelig'], ['grid', 'Raster']], (q.fx && q.fx.mode) || 'off', 'qFx')}
+  ${q.fx && q.fx.mode === 'grid' ? qGridEd(q, m) : ''}
+  ${q.fx && q.fx.mode && q.fx.mode !== 'grid' ? `<label>Sekunden bis zum Originalbild</label><input inputmode="numeric" value="${q.fx.dur || 12}" oninput="qFxDur(this.value)"><p class="muted" style="margin:6px 0 0">Das Bild beginnt so stark verfremdet, dass man kaum etwas erkennt, und wird in dieser Zeit klar. Es startet, wenn du die Frage auf der Bühne zeigst.</p>` : ''}` : ''}`}
   <div class="mlab">${q.type === 'emoji' ? 'Rätsel und Lösung' : 'Antwort'}</div>
   ${ans}
   <div class="mlab">${q.type === 'emoji' ? 'Antwort der Spieler' : 'Antwort am Handy'}</div>
@@ -1364,7 +1367,20 @@ function qInput(v) { const q = curQ(); if (!q) return; q.input = v; if (!['tap',
 function qZtip(v) { const q = curQ(); if (!q) return; q.ztip = v; save(); rr(); }
 function qZock(v) { const q = curQ(); if (!q) return; q.zock = v; if (v) q.fast = false; save(); rr(); }
 function qFast(v) { const q = curQ(); if (!q) return; q.fast = v === 'fast'; if (q.fast) q.zock = ''; save(); rr(); }
-function qFx(v) { const q = curQ(); if (!q) return; if (v === 'off') delete q.fx; else q.fx = { mode: v, dur: (q.fx && q.fx.dur) || 12 }; save(); rr(); }
+function qFx(v) { const q = curQ(); if (!q) return; if (v === 'off') delete q.fx; else q.fx = Object.assign({}, q.fx || {}, { mode: v, dur: (q.fx && q.fx.dur) || 12 }); if (v === 'grid') { q.fx.n = q.fx.n || 4; q.fx.per = q.fx.per || 2; q.fx.last = q.fx.last || []; if (q.fx.auto === undefined) q.fx.auto = true; } save(); rr(); }
+function qGridEd(q, m) {
+  const F = q.fx, n = F.n || 4, last = F.last || [], per = F.per || 2;
+  const cells = Array.from({ length: n * n }, (_, i) => `<div class="${last.includes(i) ? 'l' : ''}" onclick="qGridTap(${i})">${last.includes(i) ? last.indexOf(i) + 1 : ''}</div>`).join('');
+  return `<div class="mlab">Raster</div>${chipRow([[3, '3×3'], [4, '4×4'], [5, '5×5'], [6, '6×6']], n, 'qGridN')}
+  <div class="qgrid" style="background-image:url('${m.data}');grid-template-columns:repeat(${n},1fr)">${cells}</div>
+  <p class="muted" style="margin:6px 0 0">Tippe Felder an, die zuletzt aufgedeckt werden sollen (Goldene Zahl = Reihenfolge). Alle anderen gehen zufällig auf.</p>
+  <div class="mlab">Ablauf</div>${chipRow([['1', 'Automatisch'], ['0', 'Per Knopf']], F.auto === false ? '0' : '1', 'qGridAuto')}
+  ${F.auto === false ? '<p class="muted" style="margin:6px 0 0">Der Spielleiter deckt mit „Nächstes Feld" auf.</p>' : `<div class="mlab">Sekunden pro Feld</div>${chipRow([[1, '1 s'], [2, '2 s'], [3, '3 s']], per, 'qGridPer')}`}`;
+}
+function qGridN(v) { const q = curQ(); if (!q || !q.fx) return; q.fx.n = Number(v); q.fx.last = []; save(); rr(); }
+function qGridAuto(v) { const q = curQ(); if (!q || !q.fx) return; q.fx.auto = String(v) === '1'; save(); rr(); }
+function qGridPer(v) { const q = curQ(); if (!q || !q.fx) return; q.fx.per = Number(v); save(); rr(); }
+function qGridTap(i) { const q = curQ(); if (!q || !q.fx) return; const l = q.fx.last = q.fx.last || [], k = l.indexOf(i); if (k >= 0) l.splice(k, 1); else l.push(i); save(); rr(); }
 function qFxDur(v) { const q = curQ(); if (!q || !q.fx) return; const n = Math.round(Number(String(v).replace(',', '.'))); if (n >= 3 && n <= 120) { q.fx.dur = n; save(); } }
 function qMediaOff() { const q = curQ(); if (!q || !q.media) return; q.media = null; save(); rr(); }
 function qPick(kind) { const f = $('qFile'); f.accept = kind === 'image' ? 'image/*' : 'audio/*'; f.dataset.kind = kind; f.click(); }
@@ -1560,7 +1576,7 @@ function viewQuizRun(id) {
     } else {
       const i = Math.min(d.idx, n - 1), q = z.questions[i];
       const g = d.stg || {};
-      body = `${qzQuestionCard(q, i, n)}${BZ.code ? `${qzMainBtn(q, g)}<div class="tbtn sm" style="margin:10px 0 0">${q.input === 'oral' || g.fr ? `<button class="sec${g.fr ? ' shown' : ''}" onclick="qzStg('fr')">${TVICO} Frage ${q.input === 'oral' ? 'zusätzlich ' : ''}${g.fr ? 'verbergen' : 'zeigen'}</button>` : ''}<button class="sec${g.sol ? ' shown' : ''}" onclick="qzStg('sol')">${TVICO} Lösung ${g.sol ? 'verbergen' : 'zeigen'}</button>${q.media && q.media.kind === 'image' ? `<button class="sec${g.big ? ' shown' : ''}" onclick="qzStg('big')">${TVICO} Bild ${g.big ? 'klein' : 'groß'}</button>` : ''}${q.fx && q.fx.mode && g.fr && !g.fxDone ? `<button class="sec" onclick="qzFxDone()">${TVICO} Bild auflösen</button>` : ''}<button class="sec" onclick="qzPress()">${TVICO} 10 s Druck</button></div>` : ''}<div id="qrLive">${qzLive()}</div>
+      body = `${qzQuestionCard(q, i, n)}${BZ.code ? `${qzMainBtn(q, g)}<div class="tbtn sm" style="margin:10px 0 0">${q.input === 'oral' || g.fr ? `<button class="sec${g.fr ? ' shown' : ''}" onclick="qzStg('fr')">${TVICO} Frage ${q.input === 'oral' ? 'zusätzlich ' : ''}${g.fr ? 'verbergen' : 'zeigen'}</button>` : ''}<button class="sec${g.sol ? ' shown' : ''}" onclick="qzStg('sol')">${TVICO} Lösung ${g.sol ? 'verbergen' : 'zeigen'}</button>${q.media && q.media.kind === 'image' ? `<button class="sec${g.big ? ' shown' : ''}" onclick="qzStg('big')">${TVICO} Bild ${g.big ? 'klein' : 'groß'}</button>` : ''}${q.fx && q.fx.mode === 'grid' && q.fx.auto === false && g.fr && !g.fxDone ? `<button class="sec" onclick="qzGridNext()">${TVICO} Nächstes Feld (${g.gstepAt === g.fxAt ? g.gstep || 0 : 0} von ${(q.fx.n || 4) ** 2})</button>` : ''}${q.fx && q.fx.mode && g.fr && !g.fxDone ? `<button class="sec" onclick="qzFxDone()">${TVICO} Bild auflösen</button>` : ''}${q.media && q.media.kind === 'audio' && q.media.data && q.media.data.length <= 680000 && g.fr ? `<button class="sec" onclick="qzSnd('again')">${TVICO} Ton nochmal</button><button class="sec" onclick="qzSnd('off')">${TVICO} Ton stopp</button>` : ''}<button class="sec" onclick="qzPress()">${TVICO} 10 s Druck</button></div>` : ''}<div id="qrLive">${qzLive()}</div>
       <div class="tbtn sm" style="margin-top:14px"><button class="sec" ${i === 0 ? 'disabled' : ''} onclick="qzPrev()">‹ Zurück</button><button onclick="qzNext()">${i === n - 1 ? 'Quiz beenden' : 'Weiter ›'}</button></div>`;
     }
   } else if (d.tab === 'buzz') body = toolBuzzer(true);
@@ -1795,7 +1811,8 @@ function qzAnswers(z, q) {
       if (q.input === 'hand') content = `${a.v ? `<img src="${a.v}" alt="" class="qzimg">` : ''}${jd()}`;
       if (q.input === 'dial') { const dev = qzDialDev(q, a.v), p = A.on ? ((QZ.d.pen || {})[q.id] || {})[r.id] ?? estPenalty(q, a.v, A) : null; content = `<div class="qzc"><b>${fmtn(a.v)}${u}</b> · ${fmtn(dev)}${u} daneben${A.on ? ` · Abzug ${fmtn(p)} → Konto ${fmtp(qzKonto(r.id) - (applied ? 0 : p))}` : ''}</div>`; }
     }
-    return `<div class="qzr"><div class="bzo${a ? ' ans' : ''}"><span class="rk2">${a ? (fastOn ? rows.filter(x => x.a).indexOf(r) + 1 : '✓') : '…'}</span><span class="nm">${esc(r.name)}</span><span class="dt">${a ? (rev || live ? '' : 'geantwortet') : 'noch offen'}${(rev || live) && q.input !== 'dial' && awOf(q.id, r.id) > 0 ? '<br>+' + awOf(q.id, r.id) : ''}</span></div>${content}${rev && q.zock ? qzZockLine(r.id) : ''}</div>`;
+    const spotB = rev && a && ['tap', 'type', 'hand', 'sort', 'dial'].includes(q.input) && QZ.d.stg && QZ.d.stg.fr ? `<button class="sec${(QZ.d.stg || {}).spot === r.id ? ' on' : ''}" style="margin-top:6px" onclick="qzSpot('${q.id}','${r.id}')">${(QZ.d.stg || {}).spot === r.id ? '📺 Von Bühne nehmen' : '📺 Auf Bühne zeigen'}</button>` : '';
+    return `<div class="qzr"><div class="bzo${a ? ' ans' : ''}"><span class="rk2">${a ? (fastOn ? rows.filter(x => x.a).indexOf(r) + 1 : '✓') : '…'}</span><span class="nm">${esc(r.name)}</span><span class="dt">${a ? (rev || live ? '' : 'geantwortet') : 'noch offen'}${(rev || live) && q.input !== 'dial' && awOf(q.id, r.id) > 0 ? '<br>+' + awOf(q.id, r.id) : ''}</span></div>${content}${rev && q.zock ? qzZockLine(r.id) : ''}${spotB}</div>`;
   }).join('');
   let act = '';
   if (rev && q.input === 'sort') act = `<button style="width:100%;margin-top:10px" onclick="qzSortAward()">${q.sortMode === 'part' ? 'Punkte pro richtigem Platz vergeben' : fastOn ? '+1 für die schnellste richtige Reihenfolge' : '+1 für jede richtige Reihenfolge'}</button>`;
@@ -1899,6 +1916,8 @@ function stShow(f) { const L = stl(); if (L.hide[f]) delete L.hide[f]; else L.hi
 function stToggleQr() { QZ.d.stqr = QZ.d.stqr === false ? true : false; qzSave(); rr(); }
 function stCopy() { try { navigator.clipboard.writeText(stageLink()); toast('Link kopiert'); } catch (e) { toast('Kopieren nicht möglich'); } }
 function stTimer(s) { if (!bzSend(s ? { t: 'stimer', dur: s } : { t: 'stimer', stop: true })) toast('Keine Verbindung'); }
+function qzSnd(k) { QZ.d.stg = QZ.d.stg || {}; if (k === 'again') QZ.d.stg.sndAt = Date.now(); else QZ.d.stg.sndOff = Date.now(); qzSave(); rr(); }
+function qzGridNext() { QZ.d.stg = QZ.d.stg || {}; const g = QZ.d.stg, z = getQuiz(QZ.id), q = z && z.questions[Math.min(QZ.d.idx, z.questions.length - 1)], mx = q && q.fx ? (q.fx.n || 4) ** 2 : 16; const cur = g.gstepAt === g.fxAt ? g.gstep || 0 : 0; g.gstepAt = g.fxAt; g.gstep = Math.min(mx, cur + 1); qzSave(); rr(); }
 function qzFxDone() { QZ.d.stg = QZ.d.stg || {}; QZ.d.stg.fxDone = true; qzSave(); rr(); }
 function qzPress() {
   if (!BZ.code) { toast('Öffne zuerst die Bühne'); return; }
@@ -1944,7 +1963,7 @@ function qzStagePayload() {
   const claimed = v ? v.roster.filter(r => r.taken).length : 0;
   if (g.fr && !QZ.d.done) {
     const u = q.type === 'est' ? q.est.unit : '';
-    o.q = { fx: q.fx && q.fx.mode && q.media && q.media.kind === 'image' ? { mode: q.fx.mode, dur: q.fx.dur || 12, seq: g.fxAt || 0, done: !!g.fxDone } : null, text: qTextOf(q), emoji: q.type === 'emoji' ? q.emoji : '', cat: q.type === 'emoji' ? q.cat : '', hint: q.type === 'emoji' ? q.hint : '', type: q.type, options: q.type === 'mc' ? q.options : null, hasImg: !!(q.media && q.media.kind === 'image'), zock: (((BZ.view && BZ.view.q && BZ.view.q.zocks) || {}), Object.keys((BZ.view && BZ.view.q && BZ.view.q.zocks) || {}).filter(i => !BZ.view.q.zocks[i].pass).map(qzZnm)), items: q.type === 'sort' ? (((QZ.d.shuf || {})[q.id] || []).map(i => q.items.filter(x => x.trim())[i])) : null, est: q.type === 'est' ? { min: numv(q.est.min), max: numv(q.est.max), unit: u } : null, sol: !!g.sol, solution: g.sol ? (q.type === 'text' || q.type === 'emoji' ? q.answer : q.type === 'mc' ? q.correct : q.type === 'sort' ? q.items.filter(x => x.trim()) : numv(q.est.value)) : null };
+    o.q = { fx: q.fx && q.fx.mode && q.media && q.media.kind === 'image' ? Object.assign({ mode: q.fx.mode, dur: q.fx.dur || 12, seq: g.fxAt || 0, done: !!g.fxDone }, q.fx.mode === 'grid' ? { n: q.fx.n || 4, last: q.fx.last || [], per: q.fx.per || 2, auto: q.fx.auto !== false, step: g.gstepAt === g.fxAt ? g.gstep || 0 : 0, key: q.id } : {}) : null, text: qTextOf(q), emoji: q.type === 'emoji' ? q.emoji : '', cat: q.type === 'emoji' ? q.cat : '', hint: q.type === 'emoji' ? q.hint : '', type: q.type, options: q.type === 'mc' ? q.options : null, hasImg: !!(q.media && q.media.kind === 'image'), zock: (((BZ.view && BZ.view.q && BZ.view.q.zocks) || {}), Object.keys((BZ.view && BZ.view.q && BZ.view.q.zocks) || {}).filter(i => !BZ.view.q.zocks[i].pass).map(qzZnm)), items: q.type === 'sort' ? (((QZ.d.shuf || {})[q.id] || []).map(i => q.items.filter(x => x.trim())[i])) : null, est: q.type === 'est' ? { min: numv(q.est.min), max: numv(q.est.max), unit: u } : null, sol: !!g.sol, solution: g.sol ? (q.type === 'text' || q.type === 'emoji' ? q.answer : q.type === 'mc' ? q.correct : q.type === 'sort' ? q.items.filter(x => x.trim()) : numv(q.est.value)) : null };
     { const VB = QZ.d.sent === q.id && v && v.q; if (q.input === 'bluff' && VB && VB.bl) { const ph = VB.bl.phase; o.q.bl = { ph, n: VB.answers.length, total: claimed, picked: VB.bl.picks.length, fields: ph === 'write' ? [] : VB.bl.fields.map((f, k) => ({ t: f.t, ok: ph === 'show' ? f.ok : null, by: ph === 'show' ? f.by.map(x => x.name) : [], pk: ph === 'show' ? VB.bl.picks.filter(pp => pp.v === k).map(pp => pp.name) : [] })) }; } }
     { const VB = QZ.d.sent === q.id && v && v.q; if (q.input === 'poker' && o.q && VB && VB.pk) { const P = VB.pk; o.q.pk = { ph: P.phase, got: P.got, total: claimed, n: P.n, cur: P.cur ? { name: P.cur.name, bid: P.cur.bid } : null, order: (P.order || []).map(x => ({ name: x.name, bid: x.bid, out: x.out })), pts: (P.pts || []).map(x => ({ name: x.name, p: x.p })) }; } }
   }
@@ -1953,14 +1972,15 @@ function qzStagePayload() {
   else {
     const V = QZ.d.sent === q.id && v && v.q;
     o.buzz = { mode: 'ans', sent: !!V, open: !!(V && V.open), got: V ? V.answers.length : 0, total: claimed, res: null, fast: !!q.fast && q.input !== 'dial', ord: V && q.fast && q.input !== 'dial' ? V.answers.map(a => a.name) : null };
-    if (V && g.sol) {
-      const u = q.type === 'est' && q.est.unit ? ' ' + q.est.unit : '';
-      if (q.input === 'tap') o.buzz.res = V.answers.map(a => ({ name: a.name, txt: 'ABCDEF'[a.v] + '  ' + (q.options[a.v] || ''), ok: a.v === q.correct }));
-      if (q.input === 'type') o.buzz.res = V.answers.map(a => ({ name: a.name, txt: a.v }));
-      if (q.input === 'sort') { const n = q.items.filter(x => x.trim()).length; o.buzz.res = V.answers.map(a => ({ name: a.name, txt: qzSortHits(q, a) + ' von ' + n + ' richtig', ok: qzSortOk(q, a) })); }
-      if (q.input === 'dial') o.buzz.res = V.answers.slice().sort((x, y) => qzDialDev(q, x.v) - qzDialDev(q, y.v)).map(a => ({ name: a.name, txt: fmtn(a.v) + u, dev: fmtn(qzDialDev(q, a.v)) + u }));
-    }
+    if (V && g.sol) o.buzz.sol = true;
+    if (V && g.spot) { const a = V.answers.find(x => x.id === g.spot); if (a) { const u = q.type === 'est' && q.est.unit ? ' ' + q.est.unit : ''; let txt = '';
+      if (q.input === 'tap') txt = 'ABCDEF'[a.v] + '  ' + (q.options[a.v] || '');
+      else if (q.input === 'type') txt = a.v;
+      else if (q.input === 'sort') { const its = q.items.filter(x => x.trim()), perm = (QZ.d.shuf || {})[q.id] || []; txt = (a.v || []).map((jj, k) => (k + 1) + ' ' + (its[perm[jj]] || '')).join(' · '); }
+      else if (q.input === 'dial') txt = fmtn(a.v) + u;
+      o.spot = { name: qzName(a.id), txt: q.input === 'hand' ? '' : String(txt || ''), img: q.input === 'hand' ? (QZ.spotImg || {})[q.id + '|' + a.id] || null : null }; } }
   }
+  if (g.fr && !QZ.d.done && q.media && q.media.kind === 'audio' && q.media.data && q.media.data.length <= 680000) o.snd = { seq: g.sndAt || g.fxAt || 0, off: g.sndOff || 0 };
   o.pts = qzRank().map(x => ({ name: x.name, p: x.p, k: A.on ? qzKonto(x.id) : null }));
   return o;
 }
@@ -1976,15 +1996,40 @@ async function qzStageImg(q) {
   }
   return out.length <= 150000 ? out : null;
 }
+function qzSolText(q) {
+  if (q.type === 'text' || q.type === 'emoji') return String(q.answer || '');
+  if (q.type === 'mc') return q.correct != null && q.options ? 'ABCDEF'[q.correct] + '  ' + (q.options[q.correct] || '') : '';
+  if (q.type === 'sort') return q.items.filter(x => x.trim()).map((x, k) => (k + 1) + ' ' + x).join(' · ');
+  if (q.type === 'est') return fmtn(numv(q.est.value)) + (q.est.unit ? ' ' + q.est.unit : '');
+  return '';
+}
+function qzSpot(qid, id) {
+  QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; const g = QZ.d.stg;
+  g.spot = g.spot === id ? null : id; qzSave(); rr();
+  const z = getQuiz(QZ.id), q = z && z.questions.find(x => x.id === qid), a = q && BZ.view && BZ.view.q && BZ.view.q.answers.find(x => x.id === id);
+  if (g.spot && q && a && q.input === 'hand' && a.v) qzSpotImg(q, a);
+  else qzStageSync();
+}
+function qzSpotImg(q, a) {
+  QZ.spotImg = QZ.spotImg || {}; const key = q.id + '|' + a.id; if (QZ.spotImg[key]) { qzStageSync(); return; }
+  const im = new Image(); im.onload = () => {
+    let w = Math.min(520, im.naturalWidth || 520), out = null;
+    for (let t = 0; t < 5; t++) { const h = Math.max(20, Math.round(w * (im.naturalHeight || 1) / (im.naturalWidth || 1))), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h); out = c.toDataURL('image/jpeg', 0.6); if (out.length <= 17000) break; w = Math.round(w * 0.8); }
+    QZ.spotImg[key] = out; qzStageSync();
+  };
+  im.onerror = () => logErr('Bühnenbild der Zeichnung fehlgeschlagen'); im.src = a.v;
+}
 function qzStageSync() {
   if (!BZ.ws || route().page !== 'qrun' || !QZ.d) return;
   const p = qzStagePayload(); if (!p) return;
   const js = JSON.stringify(p);
   if (js !== QZ.lastStage) { if (bzSend({ t: 'stage', s: p })) QZ.lastStage = js; }
   { const z2 = getQuiz(QZ.id), q2 = z2 && z2.questions[Math.min(QZ.d.idx, z2.questions.length - 1)], on = !!(QZ.d.stg && QZ.d.stg.sol && !QZ.d.done && q2 && BZ.view && BZ.view.q);
-    let r = null; if (on) { r = {}; BZ.view.q.answers.forEach(a => { const w = awOf(q2.id, a.id); if (w) r[a.id] = w > 0 ? 'ok' : 'no'; }); }
-    const j2 = JSON.stringify(r); if (j2 !== (QZ.lastRes || 'null') && bzSend({ t: 'qres', r })) QZ.lastRes = j2; }
+    let r = null, pm = null, sol = ''; if (on) { r = {}; pm = {}; sol = qzSolText(q2); BZ.view.q.answers.forEach(a => { const w = awOf(q2.id, a.id); if (w) { r[a.id] = w > 0 ? 'ok' : 'no'; if (w > 0) pm[a.id] = w; } }); }
+    const j2 = JSON.stringify([r, pm, sol]); if (j2 !== (QZ.lastRes || 'null') && bzSend({ t: 'qres', r, p: pm, sol })) QZ.lastRes = j2; }
   const z = getQuiz(QZ.id), q = z.questions[Math.min(QZ.d.idx, z.questions.length - 1)];
+  { const wa = q.media && q.media.kind === 'audio' && q.media.data && q.media.data.length <= 680000 ? q.id : '';
+    if (wa !== (QZ.lastAud || '')) { QZ.lastAud = wa; if (!wa) bzSend({ t: 'stageaud', n: 0 }); else { const d = q.media.data, n = Math.ceil(d.length / 100000); for (let i = 0; i < n; i++) bzSend({ t: 'stageaud', n, i, d: d.slice(i * 100000, (i + 1) * 100000) }); } } }
   const want = p.q && p.q.hasImg ? q.id : '';
   if (want !== (QZ.lastImg || '')) {
     QZ.lastImg = want;
@@ -2005,10 +2050,32 @@ function stSosDown() { clearTimeout(SOS_T); SOS_T = setTimeout(async () => {
 }, 900); }
 function stSosUp() { clearTimeout(SOS_T); }
 function stgStart(code, srv) {
-  stgStop(); STG.code = code; STG.srv = cleanHost(srv) || srvHost(); STG.stopped = false; STG.s = null; STG.tm = null; STG.img = null; STG.err = ''; STG.retry = 0;
+  stgStop(); STG.code = code; STG.srv = cleanHost(srv) || srvHost(); STG.stopped = false; STG.s = null; STG.tm = null; STG.img = null; STG.aud = null; STG.sndPlaying = false; STG.sndWant = false; STG.sndInit = false; STG.err = ''; STG.retry = 0;
   stgConnect(); STG.tick = setInterval(stgTick, 250); pressUnlock(); setTimeout(() => { if (!KEEP || KEEP.paused) stgGate(); }, 300);
   stgWl(STG.wlOn !== false);
 }
+function stgSndPlay() {
+  try {
+    if (!STG.aud) return; pressStop(); STG.sndWant = false; const k = KEEP;
+    if (k && !k.paused && KEEP_URL && !STG.stopped) {
+      KEEP_PRESS = true; STG.sndPlaying = true;
+      k.onended = () => { STG.sndPlaying = false; if (KEEP_PRESS) keepRestore(); };
+      k.loop = false; k.src = STG.aud;
+      const pr = k.play();
+      if (pr && pr.then) pr.then(() => logErr('Frage-Ton über Dauerton-Player gestartet', 'info')).catch(e => { logErr(e, 'snd-keep'); STG.sndPlaying = false; keepRestore(); stgSndFallback(); });
+      return;
+    }
+    logErr('Dauerton nicht aktiv, Ausweichweg für Frage-Ton', 'info'); stgSndFallback();
+  } catch (e) { logErr(e, 'snd'); }
+}
+function stgSndFallback() {
+  try {
+    if (STG.sndEl) STG.sndEl.pause();
+    const a = new Audio(STG.aud); a.setAttribute('playsinline', ''); STG.sndEl = a; STG.sndPlaying = true; a.onended = () => { STG.sndPlaying = false; };
+    const p = a.play(); if (p && p.catch) p.catch(e => { logErr(e, 'snd-fallback'); STG.sndPlaying = false; stgSndHint(); });
+  } catch (e) { logErr(e, 'snd-fallback'); }
+}
+function stgSndStop() { STG.sndPlaying = false; try { if (STG.sndEl) STG.sndEl.pause(); } catch (e) { logErr(e); } if (KEEP_PRESS) keepRestore(); }
 function stgSndHint() {
   if (document.getElementById('stgSnd')) return; const d = document.createElement('button'); d.id = 'stgSnd'; d.textContent = '▶ Ton starten';
   d.style.cssText = 'position:fixed;left:50%;bottom:4vmin;transform:translateX(-50%);z-index:300;font-size:5vmin;padding:2vmin 6vmin;border-radius:4vmin';
@@ -2020,12 +2087,17 @@ function stgConnect() {
   if (STG.stopped) return;
   let ws; try { ws = new WebSocket(wsBase(STG.srv) + '/room/' + STG.code + '/ws'); } catch (e) { STG.err = 'Ungültige Serveradresse'; stgPaint(); return; }
   STG.ws = ws; let opened = false;
-  ws.onopen = () => { opened = true; STG.retry = 0; STG.err = ''; ws.send(JSON.stringify({ t: 'hello', role: 'stage' })); stgPaint(); };
+  ws.onopen = () => { opened = true; STG.sndInit = false; STG.retry = 0; STG.err = ''; ws.send(JSON.stringify({ t: 'hello', role: 'stage' })); stgPaint(); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.t !== 'stage') return;
-    if (m.keep) STG.img = m.img;
-    else { STG.s = m.s; { const f = m.s && m.s.q && m.s.q.fx; if (f && STG.fxSeq !== f.seq) { STG.fxSeq = f.seq; STG.fx0 = performance.now(); } const pr = m.s && m.s.press; if (pr && STG.pressSeq !== pr) { STG.pressSeq = pr; STG.press0 = performance.now(); pressSound(0); } } STG.tm = m.tm ? { dur: m.tm.dur, end: performance.now() + (m.tm.dur * 1000 - m.tm.el) } : null; if ('img' in m) STG.img = m.img; }
+    if (m.kaud) { STG.aud = m.aud || null; if (STG.sndWant && STG.aud) { STG.sndWant = false; stgSndPlay(); } }
+    else if (m.keep) STG.img = m.img;
+    else { STG.s = m.s; { const f = m.s && m.s.q && m.s.q.fx; if (f && STG.fxSeq !== f.seq) { STG.fxSeq = f.seq; STG.fx0 = performance.now(); STG.fxHold = null; } const pr = m.s && m.s.press; if (pr && STG.pressSeq !== pr) { STG.pressSeq = pr; STG.press0 = performance.now(); pressSound(0); } } STG.tm = m.tm ? { dur: m.tm.dur, end: performance.now() + (m.tm.dur * 1000 - m.tm.el) } : null; if ('img' in m) STG.img = m.img; if ('aud' in m) STG.aud = m.aud || null;
+      const sd = m.s && m.s.snd;
+      if (!STG.sndInit) { STG.sndInit = true; STG.sndSeq = sd ? sd.seq : null; STG.sndOff = sd ? sd.off : 0; }
+      else if (sd) { if (sd.seq !== STG.sndSeq) { STG.sndSeq = sd.seq; if (STG.aud) stgSndPlay(); else STG.sndWant = true; } if (sd.off !== STG.sndOff) { STG.sndOff = sd.off; STG.sndWant = false; stgSndStop(); } }
+      else if (STG.sndPlaying || STG.sndWant) { STG.sndWant = false; stgSndStop(); } }
     stgPaint();
   };
   ws.onclose = () => {
@@ -2036,11 +2108,23 @@ function stgConnect() {
   };
 }
 const stgTimeTxt = () => { if (!STG.tm) return '0:00'; const ms = Math.max(0, STG.tm.end - performance.now()), s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function stgGridOrder(n, last, seed) {
+  let h = 2166136261; for (const ch of String(seed)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const rnd = () => { h |= 0; h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const L = (last || []).filter(i => i >= 0 && i < n * n), rest = []; for (let i = 0; i < n * n; i++) if (!L.includes(i)) rest.push(i);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return rest.concat(L);
+}
 function stgFx() {
   cancelAnimationFrame(STG.fxRaf);
   const S = STG.s, f = S && S.q && S.q.fx && !S.done && S.q ? S.q.fx : null, w = document.querySelector('.fxw');
   if (!f || !w) return;
-  const p = f.done ? 1 : Math.min(1, (performance.now() - (STG.fx0 || 0)) / (f.dur * 1000)), k = Math.pow(1 - p, 2.2), el = w.firstChild;
+  const Bz = S.buzz, hold = !!(Bz && Bz.mode === 'buzz' && Bz.order && Bz.order.some(x => !x.wrong)), now = performance.now();
+  let eFx = now - (STG.fx0 || 0);
+  if (hold) { if (STG.fxHold == null) STG.fxHold = eFx; eFx = STG.fxHold; }
+  else if (STG.fxHold != null) { STG.fx0 = now - STG.fxHold; STG.fxHold = null; eFx = now - STG.fx0; }
+  const isG = f.mode === 'grid', n2 = isG ? f.n * f.n : 0, kt = isG ? (f.done ? n2 : f.auto ? Math.floor(eFx / (f.per * 1000)) : f.step || 0) : 0;
+  const p = isG ? (kt >= n2 ? 1 : 0) : f.done ? 1 : Math.min(1, eFx / (f.dur * 1000)), k = Math.pow(1 - p, 2.2), el = w.firstChild;
   if (f.mode === 'blur') el.style.filter = p >= 1 ? 'none' : `blur(${(w.clientWidth * 0.3 * k).toFixed(1)}px)`;
   else if (f.mode === 'zoom') { const h = [...(S.q.text || '')].reduce((a, c) => a + c.charCodeAt(0), 0); el.style.transformOrigin = `${30 + h % 41}% ${30 + (h * 7) % 41}%`; el.style.transform = p >= 1 ? 'none' : `scale(${(1 + 9 * k).toFixed(2)})`; }
   else if (el && el.tagName === 'CANVAS') {
@@ -2050,25 +2134,29 @@ function stgFx() {
       const W = Math.max(40, w.clientWidth), H = Math.max(40, w.clientHeight), sc = Math.min(W / im.naturalWidth, H / im.naturalHeight), dw = Math.round(im.naturalWidth * sc), dh = Math.round(im.naturalHeight * sc);
       el.width = W; el.height = H; const c = el.getContext('2d'); c.clearRect(0, 0, W, H);
       const ox = Math.round((W - dw) / 2), oy = Math.round((H - dh) / 2);
-      if (p >= 1) { c.drawImage(im, ox, oy, dw, dh); } else {
+      if (isG) {
+        c.drawImage(im, ox, oy, dw, dh);
+        if (kt < n2) { const open = new Set(stgGridOrder(f.n, f.last, f.key + '|' + f.seq).slice(0, kt)), tw = dw / f.n, th = dh / f.n; c.fillStyle = '#0f1330'; for (let i = 0; i < n2; i++) if (!open.has(i)) c.fillRect(ox + (i % f.n) * tw - 0.5, oy + Math.floor(i / f.n) * th - 0.5, tw + 1, th + 1); }
+      } else if (p >= 1) { c.drawImage(im, ox, oy, dw, dh); } else {
         const nb = Math.max(3, Math.round(3 + 200 * Math.pow(p, 2.2))), t = document.createElement('canvas'); t.width = nb; t.height = Math.max(2, Math.round(nb * im.naturalHeight / im.naturalWidth));
         t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); c.imageSmoothingEnabled = false; c.drawImage(t, ox, oy, dw, dh);
       }
     }
   }
-  if (p < 1) STG.fxRaf = requestAnimationFrame(stgFx);
+  if (p < 1 && !hold) STG.fxRaf = requestAnimationFrame(stgFx);
 }
 function stgTick() {
   document.querySelectorAll('.pressT').forEach(el => { const r = 10 - (performance.now() - (STG.press0 || 0)) / 1000; if (r <= 0) { if (STG.s) { STG.s.press = null; } stgPaint(); } else el.textContent = Math.ceil(r); }); document.querySelectorAll('.stgT').forEach(el => { el.textContent = stgTimeTxt(); el.classList.toggle('end', !!STG.tm && STG.tm.end - performance.now() <= 0); }); }
 function stgField(f, S, sz) {
   sz = sz || 'm'; const sm = sz === 's';
+  if (f === 'spot') { const P = S.spot; return `<div class="stgf spot"><div class="stgh">Antwort von ${esc(P.name)}</div>${P.img ? `<img class="stgspimg" src="${P.img}" alt="">` : P.txt ? `<div class="stgspot">${esc(P.txt)}</div>` : '<div class="stgsm" style="margin:auto">Zeichnung wird geladen …</div>'}</div>`; }
   if (f === 'buzzer') {
     const B = S.buzz; let c = '';
     if (!B) c = '';
-    else if (B.mode === 'buzz') c = stgBuzzRows(B);
+    else if (B.mode === 'buzz') c = stgBuzzRows(B, stgN(S, B));
     else if (!B.sent) c = `<div class="stgbig">Antworten kommen gleich</div>`;
-    else if (B.res) c = `<div class="stgrows" data-mem="a${S.idx}-${B.total || 0}">` + B.res.map((r, i) => `<div class="stgo${r.ok === true ? ' first' : r.ok === false ? ' wr' : ''}">${B.fast ? `<b>${i + 1}</b>` : ''}<span>${esc(r.name)}</span><span style="margin-left:auto">${esc(r.txt)}${r.dev ? ` <small>(${esc(r.dev)} daneben)</small>` : ''}</span></div>`).join('') + '</div>';
-    else if (B.fast && B.ord && B.ord.length) c = `<div class="stgrows" data-ref="${Math.min(12, B.total || 0)}" data-mem="a${S.idx}-${B.total || 0}">` + B.ord.slice(0, 6).map((n, i) => `<div class="stgo${i === 0 ? ' first' : ''}"><b>${i + 1}</b><span>${esc(n)}</span></div>`).join('') + '</div>' + `<div class="stgsm">${B.open ? B.got + ' von ' + B.total + ' eingeloggt' : 'Antworten gesperrt'}</div>`;
+    else if (B.res) c = `<div class="stgrows" data-ref="${stgN(S, B)}" data-mem="p${S.idx}-${stgN(S, B)}">` + B.res.map((r, i) => `<div class="stgo${r.ok === true ? ' first' : r.ok === false ? ' wr' : ''}">${B.fast ? `<b>${i + 1}</b>` : ''}<span>${esc(r.name)}</span><span style="margin-left:auto">${esc(r.txt)}${r.dev ? ` <small>(${esc(r.dev)} daneben)</small>` : ''}</span></div>`).join('') + '</div><div class="stgsm">&nbsp;</div>';
+    else if (B.fast && B.ord && B.ord.length) c = `<div class="stgrows" data-ref="${stgN(S, B)}" data-mem="p${S.idx}-${stgN(S, B)}">` + B.ord.slice(0, 6).map((n, i) => `<div class="stgo${i === 0 ? ' first' : ''}"><b>${i + 1}</b><span>${esc(n)}</span></div>`).join('') + '</div>' + `<div class="stgsm">${B.open ? B.got + ' von ' + B.total + ' eingeloggt' : 'Antworten gesperrt'}</div>`;
     else c = `<div class="stgbig">${B.got} von ${B.total}</div><div class="stgsm">${B.open ? 'haben geantwortet' : 'Antworten gesperrt'}</div>`;
     if (sm && B && B.mode === 'ans' && B.fast && B.ord && B.ord.length && !B.res) c = `<div class="stgline">${B.ord.slice(0, 4).map((n, i) => (i + 1) + ' ' + esc(n)).join(' · ')}</div>`;
     if (sm && B && B.mode === 'buzz') { const ok = B.order.filter(b => !b.wrong); c = ok.length ? `<div class="stgline"><b>1</b> ${esc(ok[0].name)}${ok.length > 1 ? ' · +' + (ok.length - 1) : ''}</div>`   : `<div class="stgline">${B.open ? 'bereit' : 'gesperrt'}</div>`; }
@@ -2131,22 +2219,24 @@ function stgPaint() {
   if (hasImg && STG.arSrc !== STG.img) { STG.arSrc = STG.img; const im = new Image(); im.onload = () => { STG.ar = im.naturalWidth / im.naturalHeight; stgPaint(); }; im.src = STG.img; }
   const ar = STG.ar || 1.33, kind = !hasImg ? 'none' : ar < 1.2 ? 'port' : 'land';
   let items = Ly.items.map(it => it.f);
-  const Bz = S.buzz, bzOn = !!Bz && (Bz.mode === 'buzz' ? (Bz.open || Bz.order.length > 0) : Bz.sent);
+  const Bz = S.buzz, bzOn = !!Bz && (Bz.mode === 'buzz' ? (Bz.open || Bz.order.length > 0) : Bz.sent && !Bz.sol);
   if (!bzOn) items = items.filter(f => f !== 'buzzer');
   if (hasImg && S.q.options) items = items.filter(f => f !== 'total');
+  if (S.spot && S.q && !S.done) items = ['spot'];
   const cells = items.map(f => stgField(f, S, f === 'timer' || (kind === 'none' && !S.free && !S.done && (f === 'points' || f === 'total')) || (kind === 'land' && f !== 'buzzer') || (kind === 'port' && f === 'total') ? 's' : 'm'));
   if (S.press && performance.now() - (STG.press0 || 0) < 10000 && !S.done) { const k = cells.length > 1 ? cells.length - 1 : 0; cells[k] = `<div class="stgf press"><div class="stgh">Zeit</div><div class="pressT stgtime">10</div></div>`; }
   const qk = S.idx + '|' + (S.q ? (S.q.text || '') + (S.q.emoji || '') + (S.q.options || []).join('|') + (S.q.sol ? 's' : '') + (S.q.bl ? 'b' : '') : ''); if (STG.qk !== qk) { STG.qk = qk; STG.qb = 0; }
   const qp = Math.min(80, (S.q ? stgQPct(S.q) : 30) + (STG.qb || 0));
   const qh = S.done || S.free ? '' : `<div class="ly-q"${S.big || !cells.length ? '' : ` style="flex:0 0 ${qp}%"`}>${S.q ? stgQuestion(S) : bzOn && Bz.mode === 'buzz' ? stgListen(S) : stgWaitQ(S)}</div>`;
   const fx = hasImg && S.q.fx && !S.big ? S.q.fx : hasImg ? S.q.fx : null;
-  const img = hasImg ? (fx && fx.mode === 'pixel' ? '<div class="fxw"><canvas></canvas></div>' : fx ? `<div class="fxw"><img src="${STG.img}" alt=""></div>` : `<img src="${STG.img}" alt="">`) : '';
+  const img = hasImg ? (fx && (fx.mode === 'pixel' || fx.mode === 'grid') ? '<div class="fxw"><canvas></canvas></div>' : fx ? `<div class="fxw"><img src="${STG.img}" alt=""></div>` : `<img src="${STG.img}" alt="">`) : '';
   const main = S.done || S.free ? `<div class="ly"><div class="ly-row full">${cells.map(c => `<div class="ly-c">${c}</div>`).join('')}</div></div>` : stBuild(kind, cells, qh, img, ar, !!S.big);
   el.innerHTML = `<div class="stgbar"><span>${esc(S.title)}</span><span>${S.free ? '' : S.done ? 'Endstand' : 'Frage ' + S.idx + ' von ' + S.n}</span><span>${S.leader ? 'Spielleiter: ' + esc(S.leader) : S.qm ? 'Quizmaster' : ''}</span><button class="stwl" onclick="stgWlTog()">${STG.wl ? '☀ Display bleibt an' : '☾ Display darf ausgehen'}</button></div>
   <div class="stgmain">${main}</div>`;
   stgTick(); stgFx(); stgFitRows(); stgFit();
 }
-function stgBuzzRows(B) {
+function stgN(S, B) { return Math.min(12, (S.pts && S.pts.length) || (B && B.total) || 0); }
+function stgBuzzRows(B, N) {
   const now = Date.now(); STG.wrSeen = STG.wrSeen || {}; const idx = (STG.s && STG.s.idx) || 0; let nxt = 0; const list = [];
   const okR = [...new Set(B.order.filter(b => !b.wrong).map(b => b.rank))];
   const hasAns = B.order.some(b => b.ans && !b.wrong); let first = true;
@@ -2156,13 +2246,13 @@ function stgBuzzRows(B) {
     list.push(`<div class="stgo${g ? ' first' : ''}"><b>${okR.indexOf(b.rank) + 1}</b><span>${esc(b.name)}</span></div>`);
   });
   clearTimeout(STG.wrT); if (nxt > 0) STG.wrT = setTimeout(() => { if (STG.s) stgPaint(); }, nxt + 30);
-  return list.length ? `<div class="stgrows">${list.slice(0, 6).join('')}</div>` : `<div class="stgbig">${B.open ? 'Buzzer bereit' : 'Buzzer gesperrt'}</div>`;
+  return list.length ? `<div class="stgrows" data-ref="${N}" data-mem="p${idx}-${N}">${list.slice(0, 6).join('')}</div><div class="stgsm">&nbsp;</div>` : `<div class="stgbig">${B.open ? 'Buzzer bereit' : 'Buzzer gesperrt'}</div>`;
 }
 function stgFitRows() {
   document.querySelectorAll('#stg .stgrows').forEach(g => {
     const n0 = g.children.length; if (!n0) return;
     const ref = +g.dataset.ref || 0, mem = g.dataset.mem || '', clones = [];
-    while (g.children.length < ref) { const c = g.lastElementChild.cloneNode(true); g.appendChild(c); clones.push(c); }
+    while (g.children.length < ref) { const c = g.lastElementChild.cloneNode(true); c.classList.remove('wr', 'wr2'); c.classList.add('first'); g.appendChild(c); clones.push(c); }
     const n = g.children.length;
     const set = (c, u) => { g.style.setProperty('--c', c); g.style.setProperty('--u', u); };
     const fits = () => g.scrollHeight <= g.clientHeight + 1 && [...g.children].every(c => c.scrollWidth <= c.clientWidth + 1) && [...g.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth + 1);
@@ -2539,23 +2629,30 @@ function pbBPick(i) { if (!pbSend({ t: 'bpick', i })) toast('Keine Verbindung');
 function pbBluffRes(Q) {
   return `<div class="bzopts">${Q.bl.fields.map((f, i) => `<div class="bzopt" style="${f.ok ? 'background:#16391f;box-shadow:0 0 0 2px #3d9a4f;color:#bff0c9;' : ''}${Q.bl.pick === i ? 'outline:2px solid var(--gold,#f2c14e);' : ''}display:block"><div style="display:flex;gap:8px;align-items:center"><b>${'ABCDEFGHIJ'[i]}</b><span>${esc(f.t)}</span></div><div class="muted" style="font-size:12px;margin:4px 0 0 32px">${f.ok ? 'Richtig' : 'von ' + f.by.map(esc).join(', ')}${f.picked.length ? ' · gewählt von ' + f.picked.map(esc).join(', ') : ''}</div></div>`).join('')}</div>`;
 }
+function pbMineTxt(Q) {
+  let mine = '';
+  if (Q.input === 'bluff') mine = Q.bl.phase === 'pick' ? esc(Q.bl.fields[Q.bl.pick] || '') : esc(Q.v || '');
+  if (Q.input === 'tap' && Q.v != null) mine = `${'ABCDEF'[Q.v]}  ${esc(Q.options[Q.v])}`;
+  if (Q.input === 'type') mine = esc(Q.v || '');
+  if (Q.input === 'dial' && Q.v != null) mine = esc(fnum(Q.v, Q.est.step) + (Q.est.unit ? ' ' + Q.est.unit : ''));
+  if (Q.input === 'hand') mine = 'Deine Zeichnung';
+  if (Q.input === 'sort' && Array.isArray(Q.v)) mine = Q.v.map((j, k) => `${k + 1}  ${esc(Q.items[j])}`).join('<br>');
+  return mine;
+}
 function pbPaintQ(el, s, me, dot) {
-  const Q = s.q, key = Q.no + '|' + Q.open + '|' + Q.mine + '|' + Q.rev + (Q.res || '') + '|' + (Q.pos || 0) + '|' + (Q.bl ? Q.bl.phase + Q.bl.pick : '') + (Q.pk ? Q.pk.phase + '/' + Q.pk.mine + '/' + Q.pk.n + '/' + Q.pk.got + '/' + (Q.pk.cur ? Q.pk.cur.name : '') : '') + '|' + (Q.zock ? Q.zock.done + '' + Q.zock.tips + Q.zock.taken + (Q.zock.mine ? Q.zock.mine.k.join() + '/' + Q.zock.mine.n.join() : '') : '');
+  const Q = s.q, key = Q.no + '|' + Q.open + '|' + Q.mine + '|' + Q.rev + (Q.res || '') + (Q.sol || '') + (Q.rp || '') + '|' + (Q.pos || 0) + '|' + (Q.bl ? Q.bl.phase + Q.bl.pick : '') + (Q.pk ? Q.pk.phase + '/' + Q.pk.mine + '/' + Q.pk.n + '/' + Q.pk.got + '/' + (Q.pk.cur ? Q.pk.cur.name : '') : '') + '|' + (Q.zock ? Q.zock.done + '' + Q.zock.tips + Q.zock.taken + (Q.zock.mine ? Q.zock.mine.k.join() + '/' + Q.zock.mine.n.join() : '') : '');
   if (PB.qkey === key && $('bzq')) return;
   PB.qkey = key;
   let body = '';
   if (Q.pk) body = pbPoker(Q);
   else if (Q.bl && Q.bl.phase === 'show') body = pbBluffRes(Q);
-  else if (Q.rev && Q.res) body = `<div class="bzdone"><div class="bzck" style="color:${Q.res === 'ok' ? '#4caf50' : 'var(--danger)'}">${Q.res === 'ok' ? '✓' : '✗'}</div><div class="bzmine" style="font-size:30px">${Q.res === 'ok' ? 'Richtig!' : 'Leider falsch'}</div></div>`;
-  else if (Q.rev && !Q.mine && Q.input !== 'bluff') body = `<div class="bzdone"><div class="muted">Keine Antwort gegeben</div></div>`;
+  else if (Q.rev && (Q.res || (Q.sol && Q.mine))) {
+    const ok = Q.res === 'ok', mine = pbMineTxt(Q), pt = Q.rp > 0 ? String(Q.rp).replace('.', ',') : '';
+    body = `<div class="bzdone">${Q.res ? `<div class="bzck" style="color:${ok ? '#4caf50' : 'var(--danger)'}">${ok ? '✓' : '✗'}</div><div class="bzmine" style="font-size:30px">${ok ? 'Richtig!' : 'Leider falsch'}</div>` : ''}${mine ? `<div class="muted" style="margin-top:8px">Deine Antwort</div><div class="bzmine" style="font-size:22px">${mine}</div>` : ''}${!ok && Q.sol ? `<div class="muted" style="margin-top:8px">Richtig ist</div><div class="bzmine" style="font-size:22px">${esc(Q.sol)}</div>` : ''}${pt ? `<div class="bzmine" style="font-size:22px;color:#4caf50;margin-top:8px">+${pt} ${pt === '1' ? 'Punkt' : 'Punkte'}</div>` : ''}</div>`;
+  }
+  else if (Q.rev && !Q.mine && Q.input !== 'bluff') body = `<div class="bzdone"><div class="muted">Keine Antwort gegeben</div>${Q.sol ? `<div class="muted" style="margin-top:8px">Richtig ist</div><div class="bzmine" style="font-size:22px">${esc(Q.sol)}</div>` : ''}</div>`;
   else if (Q.mine) {
-    let mine = '';
-    if (Q.input === 'bluff') mine = Q.bl.phase === 'pick' ? esc(Q.bl.fields[Q.bl.pick] || '') : esc(Q.v || '');
-    if (Q.input === 'tap' && Q.v != null) mine = `${'ABCDEF'[Q.v]}  ${esc(Q.options[Q.v])}`;
-    if (Q.input === 'type') mine = esc(Q.v || '');
-    if (Q.input === 'dial' && Q.v != null) mine = esc(fnum(Q.v, Q.est.step) + (Q.est.unit ? ' ' + Q.est.unit : ''));
-    if (Q.input === 'hand') mine = 'Deine Zeichnung';
-    if (Q.input === 'sort' && Array.isArray(Q.v)) mine = Q.v.map((j, k) => `${k + 1}  ${esc(Q.items[j])}`).join('<br>');
+    const mine = pbMineTxt(Q);
     body = `<div class="bzdone"><svg class="bzpl" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l11-11"/><path d="M21 3l-6.5 18a.55.55 0 0 1-1 0l-3.5-7l-7-3.5a.55.55 0 0 1 0-1l18-6.5"/></svg><div>Antwort abgeschickt</div>${Q.fast && Q.pos ? `<div class="bzmine" style="font-size:34px">Du bist Nr. ${Q.pos}</div><div class="muted">beim Einloggen</div>` : ''}${mine ? `<div class="bzmine">${mine}</div>` : ''}<div class="muted">Warte auf die Auflösung.</div></div>${Q.zock && Q.open ? pbZockHtml(s, me, Q) : ''}`;
   } else if (!Q.open) body = `<div class="bzdone"><div class="bzck" style="color:var(--danger)">✗</div><div>Die Antworten sind geschlossen.</div></div>`;
   else if (Q.input === 'bluff') body = Q.bl.phase === 'write' ? `<div class="muted" style="text-align:center;margin:-4px 0 8px">Erfinde eine falsche Antwort, die echt klingt.</div><input id="bzT" class="bzin" placeholder="Dein Bluff" maxlength="120" enterkeyhint="send" autocomplete="off" oninput="pbDraftT()" onkeydown="if(event.key==='Enter')pbText()"><button class="bzsend" onclick="pbText()">Einloggen</button>` : `<div class="muted" style="text-align:center;margin:-4px 0 8px">Welche Antwort ist die richtige?</div><div class="bzopts">${Q.bl.fields.map((o, i) => `<button class="bzopt" onclick="pbBPick(${i})"><b>${'ABCDEFGHIJ'[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>`;
