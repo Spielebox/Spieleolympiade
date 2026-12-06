@@ -13,7 +13,7 @@ const rnd = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); ret
 const makeCode = () => Array.from(rnd(4), (b) => ALPHA[b % ALPHA.length]).join("");
 const makeKey = () => Array.from(rnd(16), (b) => b.toString(16).padStart(2, "0")).join("");
 const LIFETIME = 24 * 3600 * 1000;
-const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stimer", "qlock", "qopen", "qclear", "qshow", "qres", "final", "gameend", "gshare", "bgo", "bshow", "pclose", "pjudge", "pundo", "pend"]);
+const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stageaud", "stimer", "qlock", "qopen", "qclear", "qshow", "qres", "final", "gameend", "gshare", "bgo", "bshow", "pclose", "pjudge", "pundo", "pend"]);
 const OLY_LIFETIME = 90 * 24 * 3600 * 1000;
 
 export default {
@@ -51,9 +51,11 @@ export class Room extends DurableObject {
     this.st = null;
     this.hand = {};
     this.simg = null;
+    this.saud = null;
     ctx.blockConcurrencyWhile(async () => {
       this.st = (await ctx.storage.get("st")) || null;
       this.simg = (await ctx.storage.get("si")) || null;
+      { const n = (await ctx.storage.get("san")) || 0; let a = ""; for (let i = 0; i < n; i++) a += (await ctx.storage.get("sa:" + i)) || ""; this.saud = n && a.startsWith("data:audio/") ? a : null; }
       const h = await ctx.storage.list({ prefix: "h:" });
       h.forEach((v, k) => { this.hand[k.slice(2)] = v; });
     });
@@ -125,7 +127,7 @@ export class Room extends DurableObject {
   stageMsg(withImg) {
     const tm = this.st.stimer ? { dur: this.st.stimer.dur, el: Date.now() - this.st.stimer.start } : null;
     const o = { t: "stage", s: this.st.stage || null, tm };
-    if (withImg) o.img = this.simg || null;
+    if (withImg) { o.img = this.simg || null; o.aud = this.saud || null; }
     return o;
   }
 
@@ -175,6 +177,24 @@ export class Room extends DurableObject {
         case "pundo": changed = L.pokerUndo(this.st); break;
         case "pend": changed = L.pokerEnd(this.st); break;
         case "stage": { if (m.s && typeof m.s === "object" && JSON.stringify(m.s).length < 30000) { this.st.stage = m.s; changed = true; } break; }
+        case "stageaud": {
+          const n = Number(m.n) | 0, old = (await this.ctx.storage.get("san")) || 0;
+          const publish = () => this.getSockets().forEach((s2) => { if (this.att(s2).role === "stage") this.send(s2, { t: "stage", s: this.st.stage || null, tm: null, aud: this.saud, kaud: true }); });
+          if (n === 0) {
+            for (let i = 0; i < old; i++) await this.ctx.storage.delete("sa:" + i);
+            await this.ctx.storage.delete("san"); this.saud = null; this.audIn = null; publish();
+          } else if (n >= 1 && n <= 7 && Number.isInteger(m.i) && m.i >= 0 && m.i < n && typeof m.d === "string" && m.d.length <= 100000) {
+            if (m.i === 0) { if (!m.d.startsWith("data:audio/")) break; this.audIn = { n, parts: [] }; }
+            const A = this.audIn; if (!A || A.n !== n || A.parts.length !== m.i) break;
+            A.parts.push(m.d);
+            if (A.parts.length === n) {
+              for (let i = 0; i < old; i++) await this.ctx.storage.delete("sa:" + i);
+              for (let i = 0; i < n; i++) await this.ctx.storage.put("sa:" + i, A.parts[i]);
+              await this.ctx.storage.put("san", n); this.saud = A.parts.join(""); this.audIn = null; publish();
+            }
+          }
+          break;
+        }
         case "stageimg": {
           const v = m.v;
           if (v === null || (typeof v === "string" && v.startsWith("data:image/jpeg;base64,") && v.length <= 150000)) {
@@ -199,7 +219,7 @@ export class Room extends DurableObject {
         }
         case "qshow": L.setQShow(this.st, m.q); changed = true; break;
         case "qopen": L.openQuestion(this.st); changed = true; break;
-        case "qres": L.setQRes(this.st, m.r); changed = true; break;
+        case "qres": L.setQRes(this.st, m.r, m.p, m.sol); changed = true; break;
         case "final": L.setFinal(this.st, m.list); changed = true; break;
         case "qclear": L.clearQuestion(this.st); await this.clearHand(); changed = true; break;
         case "dropinfo": { const id = String(m.id); this.send(ws, { t: "dropinfo", id, ...L.dropInfo(this.st, id) }); break; }

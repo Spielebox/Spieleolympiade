@@ -81,7 +81,7 @@ export function niceStep(span) {
   const raw = span / 200, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * mag;
 }
-export function askQuestion(st, q, now) { st.qres = null;
+export function askQuestion(st, q, now) { st.qres = null; st.qresp = null; st.qsol = '';
   if (!q || typeof q !== 'object') return false;
   const input = ['tap', 'type', 'hand', 'dial', 'sort', 'bluff', 'poker'].includes(q.input) ? q.input : null; if (!input) return false;
   const o = { no: 0, input, text: clean(q.text, 400), emoji: clean(q.emoji, 80), cat: clean(q.cat, 20), hint: clean(q.hint, 120), open: true, at: now, answers: {}, fast: !!q.fast && input !== 'dial' };
@@ -214,12 +214,13 @@ export const lockQuestion = st => {
   Q.drafts = {}; Q.open = false;
 };
 export const openQuestion = st => { if (st.q) st.q.open = true; };
-export const clearQuestion = st => { st.q = null; st.qshow = null; st.qres = null; };
+export const clearQuestion = st => { st.q = null; st.qshow = null; st.qres = null; st.qresp = null; st.qsol = ''; };
 /* Mündliche Frage (Buzzer): Rätsel nur anzeigen, z. B. Emojis auf den Handys */
-export function setQRes(st, r) {
-  if (!r || typeof r !== "object") { st.qres = null; return true; }
+export function setQRes(st, r, p, sol) {
+  if (!r || typeof r !== "object") { st.qres = null; st.qresp = null; st.qsol = ""; return true; }
   const o = {}; Object.keys(r).slice(0, 60).forEach(id => { if (r[id] === "ok" || r[id] === "no") o[String(id).slice(0, 24)] = r[id]; });
-  st.qres = o; return true;
+  const pp = {}; if (p && typeof p === "object") Object.keys(p).slice(0, 60).forEach(id => { const v = Number(p[id]); if (Number.isFinite(v) && v >= -1000 && v <= 1000) pp[String(id).slice(0, 24)] = Math.round(v * 100) / 100; });
+  st.qres = o; st.qresp = pp; st.qsol = typeof sol === "string" ? sol.slice(0, 300) : ""; return true;
 }
 export function setFinal(st, list) {
   if (!Array.isArray(list)) { st.final = null; return true; }
@@ -313,7 +314,7 @@ export function viewForPlayer(st, dev) {
     final: st.final || null,
     q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, emoji: st.q.emoji || '', cat: st.q.cat || '', hint: st.q.hint || '', options: st.q.options || null, items: st.q.items || null, est: st.q.est || null, open: st.q.open, fast: !!st.q.fast, zock: st.q.zock ? { ztip: st.q.ztip || 'any', tips: zockTipsOpen(st), mode: st.q.zock, taken: Object.values(st.q.zocks).some(z => !z.pass), done: !!(me && st.q.zocks[me]), mine: me && st.q.zocks[me] && !st.q.zocks[me].pass ? st.q.zocks[me] : null } : null, pos: me && st.q.answers[me] ? 1 + Object.keys(st.q.answers).filter(i => st.q.answers[i].t < st.q.answers[me].t).length : null, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
   };
-  if (out.q) { out.q.rev = !!st.qres; out.q.res = me && st.qres ? st.qres[me] || null : null; }
+  if (out.q) { out.q.rev = !!st.qres; out.q.res = me && st.qres ? st.qres[me] || null : null; out.q.rp = me && st.qres && st.qresp && st.qresp[me] !== undefined ? st.qresp[me] : null; out.q.sol = st.qres ? st.qsol || '' : ''; }
   if (out.q && st.q.input === 'poker' && st.q.pk) { out.q.pk = pkView(st, me); out.q.mine = !!(me && st.q.pk.bids[me]); out.q.v = out.q.pk.mine; }
   if (out.q && st.q.input === 'bluff') {
     const B = st.q.bl, ph = B.phase, nm = id => nameOf(st, id);
