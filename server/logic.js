@@ -260,7 +260,7 @@ export function gamePrep(st, rid, title, quiz) {
   if (!st.roster.some(r => r.id === rid)) return false;
   st.prep = { rid, title: clean(title, 60), quiz: !!quiz }; return true;
 }
-export function gameShare(st, on) { if (!st.game) return false; st.game.share = !!on; return true; }
+export function gameShare(st, on, quiz) { if (!st.game) return false; st.game.share = !!on; if (quiz === true) st.game.quiz = true; return true; }
 export function leadStart(st, rid) { if (!st.prep || st.prep.rid !== rid) return false; const t = st.prep.title, q = st.prep.quiz; st.prep = null; return gameStart(st, rid, t, q); }
 export function resultSet(st, rid, places) {
   if (!st.game || st.leader !== rid || !Array.isArray(places)) return false;
@@ -294,7 +294,7 @@ export function dropChunk(st, rid, i, d) {
 export function dropDel(st, rid) { if (st.drops) delete st.drops[rid]; }
 export function dropInfo(st, rid) {
   const x = st.drops && st.drops[rid];
-  return x && x.done ? { has: true, name: x.name, qn: x.qn, bytes: x.bytes, n: x.n } : { has: false };
+  return x && x.done ? { has: true, name: x.name, qn: x.qn, bytes: x.bytes, n: x.n, at: x.at } : { has: false };
 }
 
 const nameOf = (st, id) => (st.roster.find(r => r.id === id) || {}).name || '?';

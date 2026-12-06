@@ -233,7 +233,7 @@ export class Room extends DurableObject {
         case "gamestart": { if (L.gameStart(this.st, String(m.id), m.title)) { await this.clearHand(); changed = true; } else this.send(ws, { t: "error", e: "game-bad" }); break; }
         case "resultclear": { L.resultClear(this.st); changed = true; break; }
         case "gameprep": { if (L.gamePrep(this.st, m.id ? String(m.id) : null, m.title, m.quiz)) changed = true; break; }
-        case "gshare": { if (L.gameShare(this.st, m.on)) changed = true; break; }
+        case "gshare": { if (L.gameShare(this.st, m.on, m.quiz === true)) changed = true; break; }
         case "gameend": L.gameEnd(this.st); await this.clearHand(); changed = true; break;
         case "kick": delete this.st.claims[String(m.id)]; changed = true; break;
         case "end": await this.alarm(); return;
