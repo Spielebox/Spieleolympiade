@@ -810,7 +810,7 @@ function viewHome() {
     <h1>Spieleolympiade</h1>
     <p>Jeder bringt ein Spiel mit. Einer gewinnt alles.</p>
   </div>
-  ${(() => { try { const j = JSON.parse(lsGet(OLY_KEY, 'null')); if (j && j.code) setTimeout(oyCheck, 0); return j && j.code ? `<div style="position:relative"><a class="mhero" href="#/oly/${esc(j.code)}/${encodeURIComponent(j.srv || '')}"><span class="mic">🎟️</span><span><b>Deine Olympiade</b><span class="ms">Angemeldet als ${esc(j.name)}</span></span></a><button class="sec" style="position:absolute;top:8px;right:8px;padding:4px 10px;min-height:0" aria-label="Abmelden" onclick="oyForget()">✕</button></div>` : ''; } catch (e) { return ''; } })()}
+  ${(() => { try { const j = JSON.parse(lsGet(OLY_KEY, 'null')); if (j && j.code) setTimeout(oyCheck, 0); return j && j.code ? `<div style="position:relative"><a class="mhero" href="#/oly/${esc(j.code)}/${encodeURIComponent(j.srv || '')}"><span class="mic">🎟️</span><span><b>Deine Olympiade</b><span class="ms">${j.name ? 'Angemeldet als ' + esc(j.name) : j.last ? 'Nicht mehr angemeldet (' + esc(j.last) + '). Tippen zum erneuten Beitreten' : 'Tippen, um beizutreten'}</span></span></a><button class="sec" style="position:absolute;top:8px;right:8px;padding:4px 10px;min-height:0" aria-label="Abmelden" onclick="oyForget()">✕</button></div>` : ''; } catch (e) { return ''; } })()}
   <a class="mhero" href="#/olympiaden"><span class="mic">🏆</span><span><b>Spieleolympiade</b><span class="ms">${sub}</span></span></a>
   <div class="mgrid">
     <a class="mt" href="#/spontan"><span class="mic">⚡</span><b>Spontanquiz</b><span class="ms">Sofort losspielen</span></a>
@@ -1972,7 +1972,13 @@ function qzStagePayload() {
   else {
     const V = QZ.d.sent === q.id && v && v.q;
     o.buzz = { mode: 'ans', sent: !!V, open: !!(V && V.open), got: V ? V.answers.length : 0, total: claimed, res: null, fast: !!q.fast && q.input !== 'dial', ord: V && q.fast && q.input !== 'dial' ? V.answers.map(a => a.name) : null };
-    if (V && g.sol) o.buzz.sol = true;
+    if (V && g.sol) {
+      o.buzz.sol = true; const okOf = a => { const w = awOf(q.id, a.id); return w > 0 ? true : w < 0 ? false : undefined; };
+      if (q.input === 'tap') o.buzz.res = V.answers.map(a => ({ name: a.name, ok: a.v === q.correct }));
+      else if (q.input === 'sort') o.buzz.res = V.answers.map(a => ({ name: a.name, ok: qzSortOk(q, a) }));
+      else if (q.input === 'dial') o.buzz.res = V.answers.slice().sort((x, y) => qzDialDev(q, x.v) - qzDialDev(q, y.v)).map(a => ({ name: a.name }));
+      else o.buzz.res = V.answers.map(a => ({ name: a.name, ok: okOf(a) }));
+    }
     if (V && g.spot) { const a = V.answers.find(x => x.id === g.spot); if (a) { const u = q.type === 'est' && q.est.unit ? ' ' + q.est.unit : ''; let txt = '';
       if (q.input === 'tap') txt = 'ABCDEF'[a.v] + '  ' + (q.options[a.v] || '');
       else if (q.input === 'type') txt = a.v;
@@ -2155,7 +2161,7 @@ function stgField(f, S, sz) {
     if (!B) c = '';
     else if (B.mode === 'buzz') c = stgBuzzRows(B, stgN(S, B));
     else if (!B.sent) c = `<div class="stgbig">Antworten kommen gleich</div>`;
-    else if (B.res) c = `<div class="stgrows" data-ref="${stgN(S, B)}" data-mem="p${S.idx}-${stgN(S, B)}">` + B.res.map((r, i) => `<div class="stgo${r.ok === true ? ' first' : r.ok === false ? ' wr' : ''}">${B.fast ? `<b>${i + 1}</b>` : ''}<span>${esc(r.name)}</span><span style="margin-left:auto">${esc(r.txt)}${r.dev ? ` <small>(${esc(r.dev)} daneben)</small>` : ''}</span></div>`).join('') + '</div><div class="stgsm">&nbsp;</div>';
+    else if (B.res) c = `<div class="stgrows" data-ref="${stgN(S, B)}" data-mem="p${S.idx}-${stgN(S, B)}">` + B.res.map((r, i) => `<div class="stgo${r.ok === true ? ' first' : r.ok === false ? ' wr' : ''}">${B.fast ? `<b>${i + 1}</b>` : ''}<span>${esc(r.name)}</span>${r.txt ? `<span style="margin-left:auto">${esc(r.txt)}${r.dev ? ` <small>(${esc(r.dev)} daneben)</small>` : ''}</span>` : ''}</div>`).join('') + '</div><div class="stgsm">&nbsp;</div>';
     else if (B.fast && B.ord && B.ord.length) c = `<div class="stgrows" data-ref="${stgN(S, B)}" data-mem="p${S.idx}-${stgN(S, B)}">` + B.ord.slice(0, 6).map((n, i) => `<div class="stgo${i === 0 ? ' first' : ''}"><b>${i + 1}</b><span>${esc(n)}</span></div>`).join('') + '</div>' + `<div class="stgsm">${B.open ? B.got + ' von ' + B.total + ' eingeloggt' : 'Antworten gesperrt'}</div>`;
     else c = `<div class="stgbig">${B.got} von ${B.total}</div><div class="stgsm">${B.open ? 'haben geantwortet' : 'Antworten gesperrt'}</div>`;
     if (sm && B && B.mode === 'ans' && B.fast && B.ord && B.ord.length && !B.res) c = `<div class="stgline">${B.ord.slice(0, 4).map((n, i) => (i + 1) + ' ' + esc(n)).join(' · ')}</div>`;
@@ -2219,7 +2225,7 @@ function stgPaint() {
   if (hasImg && STG.arSrc !== STG.img) { STG.arSrc = STG.img; const im = new Image(); im.onload = () => { STG.ar = im.naturalWidth / im.naturalHeight; stgPaint(); }; im.src = STG.img; }
   const ar = STG.ar || 1.33, kind = !hasImg ? 'none' : ar < 1.2 ? 'port' : 'land';
   let items = Ly.items.map(it => it.f);
-  const Bz = S.buzz, bzOn = !!Bz && (Bz.mode === 'buzz' ? (Bz.open || Bz.order.length > 0) : Bz.sent && !Bz.sol);
+  const Bz = S.buzz, bzOn = !!Bz && (Bz.mode === 'buzz' ? (Bz.open || Bz.order.length > 0) : Bz.sent);
   if (!bzOn) items = items.filter(f => f !== 'buzzer');
   if (hasImg && S.q.options) items = items.filter(f => f !== 'total');
   if (S.spot && S.q && !S.done) items = ['spot'];
@@ -3284,10 +3290,10 @@ function oyRelease() { oySend({ t: 'release' }); }
 function oyPaint() { const el = $('oy'); if (el) el.innerHTML = oyHtml(); }
 function oyHtml() {
   const head = `<a class="back" href="#/">‹ Hauptmenü</a>`;
-  if (OY.err) { try { lsSet(OLY_KEY, null); } catch (e) { logErr(e); } return head + `<div class="card"><p>${esc(OY.err)}</p></div>`; }
+  if (OY.err) { return head + `<div class="card"><p>${esc(OY.err)}</p></div>`; }
   const S = OY.st; if (!S) return head + '<div class="empty">Verbinde …</div>';
   const me = S.roster.find(r => r.mine);
-  try { if (me) lsSet(OLY_KEY, JSON.stringify({ code: OY.code, srv: OY.srv, name: me.name })); else lsSet(OLY_KEY, null); } catch (e) { logErr(e); }
+  try { const old = JSON.parse(lsGet(OLY_KEY, 'null')) || {}; lsSet(OLY_KEY, JSON.stringify({ code: OY.code, srv: OY.srv, name: me ? me.name : '', last: me ? me.name : (old.code === OY.code ? old.last || old.name || '' : '') })); } catch (e) { logErr(e); }
   if (!me) return head + `<div class="mhead"><h2>Wer bist du?</h2></div><p class="muted">Tippe auf deinen Namen.</p>` + S.roster.map(r => r.taken ? `<div class="mrow" style="opacity:.45"><span class="grow">${esc(r.name)}</span><span class="muted">vergeben</span></div>` : `<button class="sec" style="width:100%;margin-bottom:6px;text-align:left" onclick="oyClaim('${r.id}')">${esc(r.name)}</button>`).join('') || '<div class="empty">Noch keine Namen eingetragen.</div>';
   if (S.final && !S.game) {
     const F = S.final, mf = F.find(x => x.id === me.id), nmOf = id => (S.roster.find(r => r.id === id) || {}).name || '';
@@ -3367,11 +3373,11 @@ async function oyCheck() {
   const h = cleanHost(j.srv) || srvHost();
   try { const r = await fetch(httpBase(h) + '/ping'); if (!r.ok) return; } catch (e) { return; }
   let ws, opened = false;
-  const gone = () => { if (opened) return; try { const c = JSON.parse(lsGet(OLY_KEY, 'null')); if (c && c.code === j.code) { lsSet(OLY_KEY, null); if (!location.hash || location.hash === '#/' || location.hash === '#') rr(); } } catch (e) { logErr(e); } };
+  let timed = false; const gone = () => { if (opened || timed) return; try { const c = JSON.parse(lsGet(OLY_KEY, 'null')); if (c && c.code === j.code) { lsSet(OLY_KEY, null); if (!location.hash || location.hash === '#/' || location.hash === '#') rr(); } } catch (e) { logErr(e); } };
   try { ws = new WebSocket(wsBase(h) + '/room/' + j.code + '/ws'); } catch (e) { return; }
   ws.onopen = () => { opened = true; try { ws.close(); } catch (e) { logErr(e); } };
   ws.onclose = gone; ws.onerror = () => {};
-  setTimeout(() => { if (!opened) { try { ws.close(); } catch (e) { logErr(e); } } }, 6000);
+  setTimeout(() => { if (!opened) { timed = true; try { ws.close(); } catch (e) { logErr(e); } } }, 6000);
 }
 function oyForget() {
   let j; try { j = JSON.parse(lsGet(OLY_KEY, 'null')); } catch (e) { logErr(e); }
