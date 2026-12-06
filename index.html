@@ -1272,8 +1272,8 @@ async function oyDrop(id) {
       ws.send(JSON.stringify({ t: 'dropstart', name: z.name, n: parts.length, bytes: payload.length, qn: z.questions.length }));
       parts.forEach((d, i) => ws.send(JSON.stringify({ t: 'dropchunk', i, d })));
     }, m => m.drop && m.drop.has && m.drop.bytes === payload.length);
-    z.oly = { code: j.code, at: Date.now(), bytes: payload.length }; save(); rr(); toast('Geheim hinterlegt');
-  } catch (e) { toast(e === 'noname' ? 'Du bist in der Olympiade nicht mehr angemeldet' : 'Hochladen nicht gelungen. Versuche es noch einmal.'); }
+    z.oly = { code: j.code, at: Date.now(), bytes: payload.length }; save(); rr(); toast('Geheim hinterlegt'); return true;
+  } catch (e) { toast(e === 'noname' ? 'Du bist in der Olympiade nicht mehr angemeldet' : 'Hochladen nicht gelungen. Versuche es noch einmal.'); return false; }
 }
 async function oyDropDel(id) {
   const z = getQuiz(id), j = oyJoined(); if (!z || !j) return;
@@ -1880,11 +1880,23 @@ function viewStageTab(z) {
   const d = QZ.d;
   if (!BZ.code) return `<div class="card"><p style="margin-top:0">Für die Bühne brauchst du einen Raum. Das iPad tritt dem Raum wie ein Handy bei, zeigt aber nur, was du freigibst.</p><button class="sec" style="width:100%" onclick="bzCreate()">🔔 Raum öffnen</button></div>`;
   const players = sortedPlayers();
-  if (z.from && z.from.free) { const on = !!(BZ.view && BZ.view.game && BZ.view.game.share); return `<div class="card"><b>Auf dem iPad zeigen</b><p class="muted" style="margin:6px 0 10px">${on ? 'Das iPad zeigt gerade, was du unten einstellst.' : 'Das iPad bleibt in der Verwaltung. Punkte und Zeiten kannst du trotzdem auf diesem Handy führen.'}</p><button style="width:100%" class="${on ? 'sec' : ''}" onclick="qzShare(${on ? 'false' : 'true'})">${on ? 'Nicht mehr zeigen' : 'Auf dem iPad zeigen'}</button></div>${stEditor(z)}`; }
+  if (z.from && z.from.free) { const on = !!(BZ.view && BZ.view.game && BZ.view.game.share); return `<div class="card"><b>Auf dem iPad zeigen</b><p class="muted" style="margin:6px 0 10px">${on ? 'Das iPad zeigt gerade, was du unten einstellst.' : 'Das iPad bleibt in der Verwaltung. Punkte und Zeiten kannst du trotzdem auf diesem Handy führen.'}</p><button style="width:100%" class="${on ? 'sec' : ''}" onclick="qzShare(${on ? 'false' : 'true'})">${on ? 'Nicht mehr zeigen' : 'Auf dem iPad zeigen'}</button></div>${stEditor(z)}${qzFreeQuizCard()}`; }
   return `${roomQrCard()}
   ${stEditor(z)}
   <div class="mlab">Timer auf der Bühne</div>
   <div class="qchips">${[30, 60, 90, 120].map(s => `<button class="qchip" onclick="stTimer(${s})">${s >= 120 ? s / 60 + ' min' : s + ' s'}</button>`).join('')}<button class="qchip" onclick="stTimer(0)">Stopp</button></div>`;
+}
+function qzFreeQuizCard() {
+  if (!oyJoined()) return '';
+  const L = quizzes().filter(x => !x.hidden && x.questions.length);
+  return `<div class="mlab">Doch ein Quiz spielen?</div><div class="card"><p class="muted" style="margin:0 0 10px">Du hast vorher kein Quiz hinterlegt? Wähle hier eines von diesem Handy. Es wird hochgeladen und verhält sich dann wie ein vorher hinterlegtes Quiz.</p>${L.map(x => `<button class="sec" style="width:100%;margin-top:6px;text-align:left" onclick="qzFreeToQuiz('${x.id}')">${esc(x.name)} · ${x.questions.length} Fragen</button>`).join('') || '<p class="muted" style="margin:0">Du hast noch kein eigenes Quiz.</p>'}</div>`;
+}
+async function qzFreeToQuiz(id) {
+  const z = getQuiz(id); if (!z) return;
+  if (!await ask({ icon: '🎲', title: 'Quiz spielen?', text: `„${z.name}“ wird hochgeladen und für dieses Spiel verwendet. Das iPad zeigt dann dein Quiz auf der Bühne.`, ok: 'Quiz verwenden', cancel: 'Abbrechen' })) return;
+  if (!await oyDrop(id)) return;
+  oyLeadGo(id);
+  let n = 0; const tm = setInterval(() => { if (++n > 30 || bzSend({ t: 'gshare', on: true, quiz: true })) clearInterval(tm); }, 500);
 }
 let STD = null, ST_FLASH = [];
 function stDragStart(e, f) {
@@ -3174,9 +3186,20 @@ function olyConnect(o) {
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'host') { const g0 = !!(OH.view && OH.view.game && OH.view.game.share !== false); const gm = !!(m.game && m.game.share !== false); if (m.result) oyTakeResult(m.result); OH.view = m; olyPaint(); olySync(cur());
     if (!g0 && gm && route().tab === 'run') { try { sessionStorage.setItem('spieleolympiade.stageback', location.hash); } catch (x) { logErr(x); } location.hash = '#/stage/' + OH.code + '/' + encodeURIComponent(srvHost()); }
     else if (g0 && !gm) olyBackFromStage();
-    else if (route().tab === 'run' && !!(m.prep) !== !!(g0 === null)) rr(); } else if (m.t === 'dropinfo') { OH.drop[m.id] = m; if (ui.titleFor === m.id) render(); } else if (m.t === 'dropdata') oyGotChunk(m); };
+    else if (route().tab === 'run' && !!(m.prep) !== !!(g0 === null)) rr(); } else if (m.t === 'dropinfo') { OH.drop[m.id] = m; if (ui.titleFor === m.id) render(); olyDropAuto(m); } else if (m.t === 'dropdata') oyGotChunk(m); };
   ws.onclose = () => { if (OH.ws !== ws) return; const code0 = OH.code; OH.ws = null; OH.status = 'off'; OH.code = null; clearTimeout(OH.t); OH.t = setTimeout(() => { const c = db.olympiads.find(x => x.room && x.room.code === code0) || cur(); if (c && c.room) olyConnect(c); }, 2500); olyPaint(); };
 }
+/* Notfall: Spielleiter reicht sein Quiz während des Spiels nach, das iPad übernimmt es automatisch */
+function olyDropAuto(m) {
+  const o = db.olympiads.find(x => x.room && x.room.code === OH.code), gm = OH.view && OH.view.game; if (!o || !gm || !o.current || !m.has || !m.at || m.at < gm.at) return;
+  const g = gById(o, o.current); if (!g || g.ownerId !== m.id || g.quizId || OH.chunks[m.id]) return; oyUse(m.id);
+}
+function olyDropTick() {
+  if (!OH.ws || OH.ws.readyState !== 1 || !OH.view || !OH.view.game) return;
+  const o = db.olympiads.find(x => x.room && x.room.code === OH.code), g = o && o.current && gById(o, o.current);
+  if (g && !g.quizId && !OH.chunks[g.ownerId]) OH.ws.send(JSON.stringify({ t: 'dropinfo', id: g.ownerId }));
+}
+if (!window.__olyDT) window.__olyDT = setInterval(olyDropTick, 5000);
 function olyBackFromStage() {
   let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); } catch (x) { logErr(x); }
   if (!b && route().page === 'stage' && STG.code && OH.code === STG.code) { const oo = db.olympiads.find(x => x.room && x.room.code === OH.code); if (oo) b = '#/o/' + oo.id + '/run'; }
