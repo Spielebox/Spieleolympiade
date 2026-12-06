@@ -920,14 +920,14 @@ function viewWall(oid) {
 function viewWallOly(oid) {
   const o = db.olympiads.find(x => x.id === oid);
   if (!o || o.status !== 'finished') return `<a class="back" href="#/wall">‹ Wall of Fame</a><div class="empty">Diese Olympiade gibt es nicht mehr.</div>`;
-  const rk = ranking(o), top = rk.slice(0, 3), rest = rk.slice(3), cl = ['', 'gold', 'silver', 'bronze'];
+  const rk = ranking(o), top = rk.filter(x => x.rank <= 3), rest = rk.filter(x => x.rank > 3), cl = ['', 'gold', 'silver', 'bronze'];
   const PH = { 1: [74, 'linear-gradient(180deg,#ffe08a,#e5b13e)'], 2: [52, 'linear-gradient(180deg,#fff,#c3c9d3)'], 3: [38, 'linear-gradient(180deg,#f6c79a,#c9803f)'] };
-  const col = i => { const x = top[i]; if (!x) return '<div></div>'; const ph = PH[Math.min(3, x.rank)]; return `<div><div class="n" style="${x.rank === 1 ? 'color:var(--gold2);font-weight:700' : ''}">${esc(x.p.name)}</div><div class="muted" style="font-size:12px">${x.pts} Punkte</div><div class="bk" style="height:${ph[0]}px;background:${ph[1]}">${x.rank}</div></div>`; };
+  const col = k => { const xs = top.filter(x => x.rank === k); if (!xs.length) return '<div></div>'; const ph = PH[k]; return `<div>${xs.map(x => `<div class="n" style="${k === 1 ? 'color:var(--gold2);font-weight:700' : ''}">${esc(x.p.name)}</div>`).join('')}<div class="muted" style="font-size:12px">${xs[0].pts} Punkte</div><div class="bk" style="height:${ph[0]}px;background:${ph[1]}">${k}</div></div>`; };
   const gs = o.games.filter(g => g.state === 'played').sort((a, b) => (a.no || 0) - (b.no || 0));
   const nm = id => { const p = pById(o, id); return p ? esc(p.name) : ''; };
   return `<a class="back" href="#/wall">‹ Wall of Fame</a>
   <div style="padding:4px 0 6px"><h2 style="margin:0">${esc(o.name || 'Ohne Namen')}</h2><div class="muted">${esc(fmtShort(o.date))}${o.place ? ' · ' + esc(o.place) : ''} · ${o.participants.length} Teilnehmer</div></div>
-  <div class="card"><div class="wf-pod">${col(1)}${col(0)}${col(2)}</div></div>
+  <div class="card"><div class="wf-pod">${col(2)}${col(1)}${col(3)}</div></div>
   ${rest.length ? `<div class="card"><h2 style="margin:0 0 6px">Weitere Plätze</h2>${rest.map(x => `<div class="wf-row"><span class="rk">${x.rank}</span><span class="nm">${esc(x.p.name)}</span><b style="color:var(--gold2)">${x.pts}</b></div>`).join('')}</div>` : ''}
   <div class="card"><h2 style="margin:0 0 6px">Gespielte Spiele</h2>
     ${gs.map(g => { const ow = pById(o, g.ownerId); return `<div class="wf-row" style="align-items:flex-start"><div class="nm" style="white-space:normal"><b>${esc(g.title || 'Spiel ' + (g.no || ''))}</b>${ow ? `<div class="muted" style="font-size:12.5px">von ${esc(ow.name)}</div>` : ''}</div><div style="text-align:right;font-size:13px;line-height:1.5">${g.result ? [1, 2, 3].map(k => g.result[k] ? `<div><i class="medal ${cl[k]}" style="display:inline-block;vertical-align:-2px;margin-right:5px"></i>${nm(g.result[k])}</div>` : '').join('') : ''}</div></div>`; }).join('') || '<div class="muted">Keine Spiele gespielt.</div>'}</div>`;
@@ -1368,6 +1368,7 @@ function qZtip(v) { const q = curQ(); if (!q) return; q.ztip = v; save(); rr(); 
 function qZock(v) { const q = curQ(); if (!q) return; q.zock = v; if (v) q.fast = false; save(); rr(); }
 function qFast(v) { const q = curQ(); if (!q) return; q.fast = v === 'fast'; if (q.fast) q.zock = ''; save(); rr(); }
 function qFx(v) { const q = curQ(); if (!q) return; if (v === 'off') delete q.fx; else q.fx = Object.assign({}, q.fx || {}, { mode: v, dur: (q.fx && q.fx.dur) || 12 }); if (v === 'grid') { q.fx.n = q.fx.n || 4; q.fx.per = q.fx.per || 2; q.fx.last = q.fx.last || []; if (q.fx.auto === undefined) q.fx.auto = true; } save(); rr(); }
+function fmtSek(s) { s = Math.round(s); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60 ? (s % 60) + ' s' : '').trim(); }
 function qGridEd(q, m) {
   const F = q.fx, n = F.n || 4, last = F.last || [], per = F.per || 2;
   const cells = Array.from({ length: n * n }, (_, i) => `<div class="${last.includes(i) ? 'l' : ''}" onclick="qGridTap(${i})">${last.includes(i) ? last.indexOf(i) + 1 : ''}</div>`).join('');
@@ -1375,7 +1376,7 @@ function qGridEd(q, m) {
   <div class="qgrid" style="background-image:url('${m.data}');grid-template-columns:repeat(${n},1fr)">${cells}</div>
   <p class="muted" style="margin:6px 0 0">Tippe Felder an, die zuletzt aufgedeckt werden sollen (Goldene Zahl = Reihenfolge). Alle anderen gehen zufällig auf.</p>
   <div class="mlab">Ablauf</div>${chipRow([['1', 'Automatisch'], ['0', 'Per Knopf']], F.auto === false ? '0' : '1', 'qGridAuto')}
-  ${F.auto === false ? '<p class="muted" style="margin:6px 0 0">Der Spielleiter deckt mit „Nächstes Feld" auf.</p>' : `<div class="mlab">Sekunden pro Feld</div>${chipRow([[1, '1 s'], [2, '2 s'], [3, '3 s']], per, 'qGridPer')}`}`;
+  ${F.auto === false ? '<p class="muted" style="margin:6px 0 0">Der Spielleiter deckt mit „Nächstes Feld" auf.</p>' : `<div class="mlab">Sekunden pro Feld</div>${chipRow([[1, '1 s'], [2, '2 s'], [3, '3 s']], per, 'qGridPer')}<p class="muted" style="margin:6px 0 0">Gesamt: ${n * n} Felder × ${per} s = <b>${fmtSek(n * n * per)}</b> bis alles aufgedeckt ist.</p>`}`;
 }
 function qGridN(v) { const q = curQ(); if (!q || !q.fx) return; q.fx.n = Number(v); q.fx.last = []; save(); rr(); }
 function qGridAuto(v) { const q = curQ(); if (!q || !q.fx) return; q.fx.auto = String(v) === '1'; save(); rr(); }
@@ -1383,7 +1384,7 @@ function qGridPer(v) { const q = curQ(); if (!q || !q.fx) return; q.fx.per = Num
 function qGridTap(i) { const q = curQ(); if (!q || !q.fx) return; const l = q.fx.last = q.fx.last || [], k = l.indexOf(i); if (k >= 0) l.splice(k, 1); else l.push(i); save(); rr(); }
 function qFxDur(v) { const q = curQ(); if (!q || !q.fx) return; const n = Math.round(Number(String(v).replace(',', '.'))); if (n >= 3 && n <= 120) { q.fx.dur = n; save(); } }
 function qMediaOff() { const q = curQ(); if (!q || !q.media) return; q.media = null; save(); rr(); }
-function qPick(kind) { const f = $('qFile'); f.accept = kind === 'image' ? 'image/*' : 'audio/*'; f.dataset.kind = kind; f.click(); }
+function qPick(kind) { const f = $('qFile'); f.accept = kind === 'image' ? 'image/*' : 'audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.caf,.aif,.aiff,.flac,.mp4'; f.dataset.kind = kind; f.click(); }
 $('qFile').addEventListener('change', async e => {
   const f = e.target.files[0], kind = e.target.dataset.kind; e.target.value = '';
   const q = curQ(); if (!f || !q) return;
@@ -2220,7 +2221,7 @@ function stgPaint() {
   const S = STG.s;
   if (S && S.cer && STG.cerDone !== S.cer.seq) { cerBootStage(S.cer); return; }
   if (CER.stage && CER.on && !(S && S.cer)) cerStop();
-  if (!S) { el.innerHTML = `<div class="stgbar" style="justify-content:flex-end"><button class="stwl" onclick="stgWlTog()">${STG.wl ? '☀ Display bleibt an' : '☾ Display darf ausgehen'}</button></div><div class="stgwait"><div>${STG.err ? esc(STG.err) : 'Warte auf den Spielleiter …'}</div><small>Raum ${esc(STG.code)}</small></div>`; return; }
+  if (!S) { el.innerHTML = `<div class="stgbar" style="justify-content:flex-end"><button class="stwl" onclick="stgWlTog()">${STG.wl ? '☀ Display bleibt an' : '☾ Display darf ausgehen'}</button></div><div class="stgwait"><div>${STG.err ? esc(STG.err) : 'Warte auf den Spielleiter …'}</div><small>Raum ${esc(STG.code)}</small>${(() => { const oo = db.olympiads.find(x => x.room && x.room.code === STG.code); return oo ? `<button class="sec" style="margin-top:18px" onclick="location.hash='#/o/${oo.id}/run'">Zur Verwaltung</button>` : ''; })()}</div>`; return; }
   const Ly = S.layout, hasImg = !!(S.q && S.q.hasImg && STG.img && !S.done);
   if (hasImg && STG.arSrc !== STG.img) { STG.arSrc = STG.img; const im = new Image(); im.onload = () => { STG.ar = im.naturalWidth / im.naturalHeight; stgPaint(); }; im.src = STG.img; }
   const ar = STG.ar || 1.33, kind = !hasImg ? 'none' : ar < 1.2 ? 'port' : 'land';
@@ -3170,9 +3171,15 @@ function olyConnect(o) {
   ws.onopen = () => { OH.status = 'on'; OH.prepKey = null; ws.send(JSON.stringify({ t: 'hello', role: 'host', key: o.room.key })); olySendRoster(o); olySync(o); olyPaint(); };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'host') { const g0 = !!(OH.view && OH.view.game && OH.view.game.share !== false); const gm = !!(m.game && m.game.share !== false); if (m.result) oyTakeResult(m.result); OH.view = m; olyPaint(); olySync(cur());
     if (!g0 && gm && route().tab === 'run') { try { sessionStorage.setItem('spieleolympiade.stageback', location.hash); } catch (x) { logErr(x); } location.hash = '#/stage/' + OH.code + '/' + encodeURIComponent(srvHost()); }
-    else if (g0 && !gm) { let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); } catch (x) { logErr(x); } if (b && route().page === 'stage') { sessionStorage.removeItem('spieleolympiade.stageback'); location.hash = b; } else if (route().tab === 'run') rr(); }
+    else if (g0 && !gm) olyBackFromStage();
     else if (route().tab === 'run' && !!(m.prep) !== !!(g0 === null)) rr(); } else if (m.t === 'dropinfo') { OH.drop[m.id] = m; if (ui.titleFor === m.id) render(); } else if (m.t === 'dropdata') oyGotChunk(m); };
   ws.onclose = () => { if (OH.ws !== ws) return; const code0 = OH.code; OH.ws = null; OH.status = 'off'; OH.code = null; clearTimeout(OH.t); OH.t = setTimeout(() => { const c = db.olympiads.find(x => x.room && x.room.code === code0) || cur(); if (c && c.room) olyConnect(c); }, 2500); olyPaint(); };
+}
+function olyBackFromStage() {
+  let b = null; try { b = sessionStorage.getItem('spieleolympiade.stageback'); } catch (x) { logErr(x); }
+  if (!b && route().page === 'stage' && STG.code && OH.code === STG.code) { const oo = db.olympiads.find(x => x.room && x.room.code === OH.code); if (oo) b = '#/o/' + oo.id + '/run'; }
+  if (b && route().page === 'stage') { try { sessionStorage.removeItem('spieleolympiade.stageback'); } catch (x) { logErr(x); } location.hash = b; }
+  else if (route().tab === 'run') rr();
 }
 function olySync(o) {
   if (!o || !o.room || !OH.ws || OH.ws.readyState !== 1) return;
@@ -3701,7 +3708,7 @@ function cerEl(cls, html, parent) { const d = document.createElement('div'); d.c
 /* Quelle der Siegerehrung: Olympiade (Platz 1 bis 3 einzeln) oder Spontanquiz (dichte Zählung, Gleichplatzierte gemeinsam) */
 function cerSrcOf(o) {
   const arr = ranking(o);
-  return { o, name: o.name || '', games: (o.games || []).filter(g => g.state === 'played' && g.title).sort((a, b) => (a.no || 0) - (b.no || 0)).map(g => g.title), gt: 'DIE SPIELE', groups: arr.slice(0, 3).map(x => ({ rank: x.rank, items: [x] })), rest: arr.slice(3) };
+  return { o, name: o.name || '', games: (o.games || []).filter(g => g.state === 'played' && g.title).sort((a, b) => (a.no || 0) - (b.no || 0)).map(g => g.title), gt: 'DIE SPIELE', groups: [1, 2, 3].map(k => ({ rank: k, items: arr.filter(x => x.rank === k) })).filter(g => g.items.length), rest: arr.filter(x => x.rank > 3) };
 }
 function cerSrcQuiz(c) {
   const it = (c.rows || []).map(r => ({ p: { name: r.name }, pts: r.p, rank: r.rank })), groups = [];
