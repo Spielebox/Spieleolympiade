@@ -1903,7 +1903,7 @@ function qzPress() {
     const v = BZ.view; if (!v) return;
     if (v.q && v.q.open) bzSend({ t: 'qlock' }); else if (v.round && v.round.open) bzSend({ t: 'lock' });
     rr();
-  }, 10000);
+  }, 10600);
 }
 function qzMainBtn(q, g) {
   const big = 'width:100%;min-height:62px;font-size:19px;margin-top:10px';
@@ -2424,9 +2424,9 @@ function pbDialUpd(d, touched) {
   if (touched || d) { clearTimeout(PB.drTm); PB.drTm = setTimeout(() => { const x = $('bzR'); if (x && PB.state && PB.state.q && PB.state.q.open && !PB.state.q.mine) pbSend({ t: 'draft', v: Number(x.value) }); }, 150); }
 }
 function pbDraftSend(v, hand) { const Q = PB.state && PB.state.q; if (!Q || !Q.open || Q.mine) return; pbSend(hand ? { t: 'draft', hand: true, v } : { t: 'draft', v }); }
-function pbDraftT() { clearTimeout(PB.dtT); PB.dtT = setTimeout(() => { const x = $('bzT'); if (x) pbDraftSend(x.value.trim()); }, 350); }
+function pbDraftT() { clearTimeout(PB.dtT); PB.dtT = setTimeout(() => { const x = $('bzT'); if (x) pbDraftSend(x.value.trim()); }, 200); }
 function pbHandData() { const c = $('bzC'); if (!c || !HC.drawn) return null; let q = 0.6, d = c.toDataURL('image/jpeg', q); while (d.length > 13500 && q > 0.2) { q -= 0.1; d = c.toDataURL('image/jpeg', q); } return d.length > 13500 ? null : d; }
-function pbDraftHand() { clearTimeout(PB.dtH); PB.dtH = setTimeout(() => { const d = pbHandData(); if (d) pbDraftSend(d, true); }, 500); }
+function pbDraftHand(ms) { clearTimeout(PB.dtH); PB.dtH = setTimeout(() => { const d = pbHandData(); if (d) pbDraftSend(d, true); }, ms == null ? 60 : ms); }
 function pbDraftSort() { clearTimeout(PB.dtS); PB.dtS = setTimeout(() => pbDraftSend(PB.ord.slice()), 300); }
 function pbText() { const v = ($('bzT').value || '').trim(); if (!v) { toast('Bitte etwas eintragen'); return; } pbAns(v); }
 const HC = { w: 320, h: 200, drawn: false };
@@ -2436,8 +2436,8 @@ function pbHandInit() {
   let on = false, lx = 0, ly = 0;
   const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * HC.w / r.width, (e.clientY - r.top) * HC.h / r.height]; };
   c.onpointerdown = e => { e.preventDefault(); on = true; [lx, ly] = pt(e); try { c.setPointerCapture(e.pointerId); } catch (x) { logErr(x); } x.beginPath(); x.arc(lx, ly, 1.6, 0, 7); x.fillStyle = '#111'; x.fill(); HC.drawn = true; };
-  c.onpointermove = e => { if (!on) return; e.preventDefault(); const [px, py] = pt(e); x.beginPath(); x.moveTo(lx, ly); x.lineTo(px, py); x.stroke(); lx = px; ly = py; };
-  const end = () => { if (on) pbDraftHand(); on = false; }; c.onpointerup = end; c.onpointercancel = end;
+  c.onpointermove = e => { if (!on) return; e.preventDefault(); const [px, py] = pt(e); x.beginPath(); x.moveTo(lx, ly); x.lineTo(px, py); x.stroke(); lx = px; ly = py; if (!HC.tm) HC.tm = setTimeout(() => { HC.tm = null; const d = pbHandData(); if (d) pbDraftSend(d, true); }, 300); };
+  const end = () => { if (on) pbDraftHand(60); on = false; }; c.onpointerup = end; c.onpointercancel = end;
 }
 function pbHandClear() { pbHandInit(); clearTimeout(PB.dtH); pbDraftSend('', true); }
 function pbHandSend() {
