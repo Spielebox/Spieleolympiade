@@ -910,7 +910,7 @@ function viewSicherung() {
     </div>
   </div>
   <div class="card"><h2>🎺 Eröffnung</h2><p class="muted" style="margin-top:0">${opHasTakt() ? 'Text-Takt ist eingestellt.' : 'Der Mitsingtext läuft noch nach geschätzten Zeiten.'} Das Lied <b>${OP_MUSIC}</b> muss neben der index.html liegen.</p>
-    <div class="row wrap"><button class="sec grow" onclick="opTakt()">⏱ Text-Takt einstellen</button><button class="sec grow" onclick="opStart('demo')">▶ Probe ansehen</button></div></div>
+    <div class="row wrap"><button class="sec grow" onclick="opTaktAsk()">⏱ Text-Takt einstellen</button><button class="sec grow" onclick="opStart('demo')">▶ Probe ansehen</button></div></div>
   <p class="muted" style="text-align:center;margin-top:18px"><a href="#/log" class="muted">Fehlerprotokoll</a></p>`;
 }
 function logText() { return 'Spieleolympiade Fehlerprotokoll\n' + navigator.userAgent + '\n\n' + ERRS.map(x => new Date(x.t).toLocaleString('de-DE') + ' · ' + x.n + '× · ' + (x.tag ? x.tag + ': ' : '') + x.msg + (x.st ? '\n   ' + x.st : '')).join('\n'); }
@@ -4217,7 +4217,7 @@ function opFrame(t) {
     p.c.style.opacity = crown;
   });
   /* 6) Versiegelte Umschläge (Pre-Chorus 1) */
-  const ne = E.env.length, spread = Math.min(100, ne * 12), envOut = 1 - opSeg(t, ch[0][0] - .8, ch[0][0] - .1);
+  const ne = E.env.length, spread = Math.min(100, ne * 12), envOut = 1 - opSeg(t, ch[0][0] - 2.2, ch[0][0] - 1.1);
   E.env.forEach((v, i) => {
     const e = T.p1 + .2 + i * .18, k = opEase(opSeg(t, e, e + .7)), ang = ne > 1 ? -spread / 2 + spread * i / (ne - 1) : 0;
     const gl = i === E.envGlow ? opSeg(t, T.p1b, T.p1b + .6) : 0, sc = (ne > 20 ? .6 : ne > 10 ? .78 : 1) * (1 + .18 * gl);
@@ -4315,6 +4315,10 @@ function opParticles() {
   c.globalAlpha = 1;
 }
 /* ---- Takt-Modus: beim Abspielen zu jeder Zeile tippen ---- */
+async function opTaktAsk() {
+  if (opHasTakt() && !(await ask({ title: 'Text-Takt neu einstellen?', text: 'Der gespeicherte Takt wird beim vollständigen Durchtippen ersetzt. Brichst du ab, bleibt der bisherige erhalten.', ok: 'Neu einstellen', icon: '⏱' }))) return;
+  opTakt();
+}
 function opTakt() {
   opStop(); OP.on = true; const tok = ++OP.tok; OP.takt = { i: 0, v: {} };
   const r = document.createElement('div'); r.id = 'opRoot'; document.body.appendChild(r);
@@ -4343,13 +4347,13 @@ function opTaktEnd(ok) {
   if (ok && OP.takt) { db.opTimes = OP.takt.v; save(); toast('Takt gespeichert'); }
   OP.takt = null; opStop(); render();
 }
-async function opTaktReset() { db.opTimes = null; save(); toast('Es gelten wieder die geschätzten Zeiten'); OP.takt = null; opStop(); render(); }
+async function opTaktReset() { if (!(await ask({ title: 'Gespeicherten Takt löschen?', text: 'Danach gelten wieder die geschätzten Zeiten.', ok: 'Löschen', danger: true }))) return; db.opTimes = null; save(); toast('Es gelten wieder die geschätzten Zeiten'); OP.takt = null; opStop(); render(); }
 /* Karte in der Austragung (vor dem ersten Spiel) */
 function opCard(o) {
   return `<div class="card"><h2>🎺 Eröffnung</h2><p class="muted" style="margin-top:0">Das Lied „Spieleolympiade“ mit Einzug der Spieler und Mitsingtext. Am besten mit Ton auf dem großen Bildschirm.</p>
     <button style="width:100%" onclick="opStart()">🎺 Olympiade eröffnen</button>
     <button class="sec" style="width:100%;margin-top:8px" onclick="opNoOpening()">Ohne Eröffnung starten</button>
-    <p class="muted" style="margin:10px 0 0;font-size:13px">${opHasTakt() ? 'Text-Takt ist eingestellt.' : 'Der Mitsingtext läuft nach geschätzten Zeiten.'} <a href="javascript:void 0" onclick="opTakt()">⏱ Text-Takt einstellen</a></p></div>`;
+    <p class="muted" style="margin:10px 0 0;font-size:13px">${opHasTakt() ? 'Text-Takt ist eingestellt.' : 'Der Mitsingtext läuft nach geschätzten Zeiten.'} <a href="javascript:void 0" onclick="opTaktAsk()">⏱ Text-Takt einstellen</a></p></div>`;
 }
 
 /* ============ Siegerehrung (Bühne am Gerät, mit Musik) ============ */
