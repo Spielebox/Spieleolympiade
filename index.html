@@ -548,6 +548,7 @@ window.addEventListener('unhandledrejection', ev => logErr(ev.reason, 'promise')
    Später austauschbar gegen einen Server (Cloudflare Worker). */
 const Store = {
   KEY: 'spieleolympiade.v1',
+  idb: null, ready: false, timer: 0, lsOk: true,
   load() {
     try {
       const d = JSON.parse(localStorage.getItem(this.KEY));
@@ -555,11 +556,47 @@ const Store = {
     } catch (e) { logErr(e); }
     return { version: 1, olympiads: [] };
   },
+  /* Große Datenmengen (Quiz mit Bildern und Tönen) passen nicht in den kleinen Browser-Speicher (localStorage, ca. 5 MB).
+     Deshalb liegt alles zusätzlich in der IndexedDB, die viel mehr aufnimmt; sie ist beim Laden die maßgebliche Quelle. */
+  open() {
+    return new Promise(res => {
+      try {
+        if (!window.indexedDB) return res(null);
+        const r = indexedDB.open('spieleolympiade', 1);
+        r.onupgradeneeded = () => { try { r.result.createObjectStore('kv'); } catch (e) { logErr(e); } };
+        r.onsuccess = () => res(r.result); r.onerror = () => { logErr(r.error); res(null); }; r.onblocked = () => res(null);
+      } catch (e) { logErr(e); res(null); }
+    });
+  },
+  async boot() {
+    this.idb = await this.open();
+    if (this.idb) {
+      const d = await new Promise(res => { try { const q = this.idb.transaction('kv').objectStore('kv').get(this.KEY); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { logErr(e); res(null); } });
+      if (d && typeof d === 'string') { try { const p = JSON.parse(d); if (p && Array.isArray(p.olympiads)) db = p; } catch (e) { logErr(e); } }
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { logErr(e); }
+    }
+    this.ready = true;
+    syncPlayers(); this.save(db);
+  },
+  write(json) {
+    if (!this.idb) return Promise.resolve(false);
+    return new Promise(res => { try { const tx = this.idb.transaction('kv', 'readwrite'); tx.objectStore('kv').put(json, this.KEY); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => { logErr(tx.error); res(false); }; } catch (e) { logErr(e); res(false); } });
+  },
   save(d) {
-    try { localStorage.setItem(this.KEY, JSON.stringify(d)); }
-    catch (e) { toast('Speichern fehlgeschlagen (Speicher voll oder gesperrt)'); }
+    if (!this.ready) return;
+    this.flush(d);
+  },
+  async flush(d) {
+    clearTimeout(this.timer); this.timer = 0;
+    const json = JSON.stringify(d || db);
+    let ls = true;
+    try { localStorage.setItem(this.KEY, json); } catch (e) { ls = false; try { localStorage.removeItem(this.KEY); } catch (x) { } }
+    const ok = await this.write(json);
+    if (!ok && !ls) toast('Speichern fehlgeschlagen: Der Speicher ist voll. Bitte eine Sicherung exportieren.');
+    this.lsOk = ls;
   }
 };
+
 
 const LOGO = document.querySelector('link[rel=icon]').dataset.logo;
 let db = Store.load();
@@ -5298,6 +5335,7 @@ function runCalmIntro() {
 }
 
 /* ============ Start ============ */
+Store.boot().catch(e => { logErr(e); Store.ready = true; }).then(() => {
 try { if (location.hash === '#/' || location.hash === '' || location.hash === '#') sessionStorage.removeItem('spieleolympiade.oyback'); } catch (e) { logErr(e); }
 const wantIntro = !route().o && !route().page && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (wantIntro) {
@@ -5305,6 +5343,7 @@ if (wantIntro) {
   render();
   runCalmIntro();
 } else render();
+});
 </script>
 </body>
 </html>
