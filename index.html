@@ -1252,8 +1252,44 @@ function viewQuiz(r = {}) {
   ${list.length ? list.map(x => mrow('📝', esc(x.name), `${x.questions.length} ${x.questions.length === 1 ? 'Frage' : 'Fragen'}`, '#/quiz/' + x.id)).join('') : '<div class="empty" style="margin:8px 0">Noch kein Quiz gespeichert.</div>'}
   <div class="mlab">Neu</div>
   ${rowLink('➕', 'Neues Quiz', 'Fragen einzeln anlegen', 'quizNew()')}
-  ${mrow('📥', 'Quiz importieren', 'Datei aus dem Chat oder Fragenpool', '', { soon: 1 })}
+  ${rowLink('📥', 'Quiz importieren', 'Quiz-Datei von einem anderen Gerät', 'quizImport()')}
   <div class="card" style="margin-top:18px"><p class="muted" style="margin:0">Quiz lassen sich später einem Spiel in einer Olympiade zuordnen oder direkt als Spontanquiz starten.</p></div>`;
+}
+
+/* ---- Quiz exportieren / importieren (eine Datei pro Quiz, mit Bildern und Tönen) ---- */
+async function quizExport() {
+  const z = curZ(); if (!z) return;
+  const data = { format: 'spieleolympiade-quiz', v: 1, exported: new Date().toISOString(), quiz: { name: z.name, account: z.account, questions: z.questions } };
+  const fn = 'Quiz-' + (z.name || 'Quiz').replace(/[^\wäöüÄÖÜß -]+/g, '').trim().replace(/\s+/g, '-') + '.json';
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  try {
+    const file = new File([blob], fn, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: z.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  } catch (e) { logErr(e); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Quiz gespeichert: ' + fn);
+}
+function quizImport() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.multiple = true;
+  inp.onchange = async () => {
+    let ok = 0, last = null, bad = 0;
+    for (const f of inp.files) {
+      try {
+        const j = JSON.parse(await f.text()), src = j && j.format === 'spieleolympiade-quiz' ? j.quiz : j && Array.isArray(j.questions) ? j : null;
+        if (!src || !Array.isArray(src.questions)) { bad++; continue; }
+        let name = String(src.name || f.name.replace(/\.json$/i, '')).slice(0, 80) || 'Importiertes Quiz';
+        const names = new Set(quizzes().map(x => x.name)); if (names.has(name)) { let k = 2; while (names.has(name + ' (' + k + ')')) k++; name += ' (' + k + ')'; }
+        const qs = src.questions.filter(q => q && typeof q === 'object').map(q => { const d = newQuestion(QTYPE_LBL[q.type] ? q.type : 'text'); return Object.assign(d, q, { id: uid(), type: d.type }); });
+        const z = { id: uid(), name, account: Object.assign(defAccount(), src.account || {}), questions: qs, created: Date.now() };
+        quizzes().push(z); ok++; last = z;
+      } catch (e) { logErr(e); bad++; }
+    }
+    if (ok) save();
+    if (bad && !ok) toast('Das ist keine gültige Quiz-Datei.');
+    else if (ok === 1) { toast(`„${last.name}“ importiert (${last.questions.length} ${last.questions.length === 1 ? 'Frage' : 'Fragen'})${bad ? ', eine Datei war ungültig' : ''}`); location.hash = '#/quiz/' + last.id; }
+    else if (ok > 1) { toast(ok + ' Quiz importiert' + (bad ? ', ' + bad + ' ungültig' : '')); rr(); }
+  };
+  inp.click();
 }
 function exampleHtml(z) {
   const i = z.questions.findIndex(q => q.type === 'est' && !qProblem(q));
@@ -1272,7 +1308,7 @@ function viewQuizDetail(z) {
   return `${qback(qb, ql, z.name, `<button class="icon" style="color:var(--text)" onclick="quizRename()" aria-label="Umbenennen">✏️</button><button class="icon" onclick="quizDel()" aria-label="Löschen">🗑️</button>`)}
   <div class="mlab">Fragen</div>
   ${n ? z.questions.map((q, i) => { const p = qProblem(q); return `<div class="mrow" style="gap:8px"><a class="g" href="#/quiz/${z.id}/q/${q.id}" style="flex:1;min-width:0;text-decoration:none;color:inherit"><b>${i + 1}  ${esc(q.text.trim() || 'Ohne Text')}</b><span class="ms">${QTYPE_LBL[q.type]}${q.tie ? ' · ⚔️ Stechfrage' : ''}${q.media ? (q.media.kind === 'image' ? ' · Bild' : ' · Ton') : ''}${p ? ' · <span style="color:var(--danger)">unvollständig</span>' : ''}</span></a><button class="sec" style="padding:6px 10px" onclick="qMove('${q.id}',-1)" aria-label="Nach oben">▲</button><button class="sec" style="padding:6px 10px" onclick="qMove('${q.id}',1)" aria-label="Nach unten">▼</button></div>`; }).join('') : '<div class="empty" style="margin:8px 0">Noch keine Frage.</div>'}
-  <div class="row wrap" style="margin-top:10px"><button onclick="qAdd()">➕ Frage hinzufügen</button>${n ? `<a class="btnlink sec" href="#/quizrun/${z.id}">▶ Quiz starten</a>` : ''}</div>
+  <div class="row wrap" style="margin-top:10px"><button onclick="qAdd()">➕ Frage hinzufügen</button>${n ? `<a class="btnlink sec" href="#/quizrun/${z.id}">▶ Quiz starten</a><button class="sec" onclick="quizExport()">📤 Exportieren</button>` : ''}</div>
   <div class="mlab">Punktekonto (für Schätzfragen)</div>
   <div class="card">
     ${chipRow([['off', 'Aus'], ['on', 'An']], A.on ? 'on' : 'off', 'qzOn')}
