@@ -315,6 +315,7 @@ select:focus{border-color:var(--gold)}
 .bzme{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
 .bzchg{background:transparent;border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:999px;font-size:13px;min-height:0;box-shadow:none}
 .bzdot{width:10px;height:10px;border-radius:50%;background:#4caf50;display:inline-block;margin-left:8px}.bzdot.off{background:#e84a5f}
+.bznx{width:100%;max-width:420px;box-sizing:border-box;text-align:left;background:rgba(242,193,78,.08);border:1px solid rgba(242,193,78,.45);border-radius:14px;padding:14px 16px}.bznxk{color:#f2c14e;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.bznxt{font-size:22px;font-weight:700;margin:2px 0 8px}.bznxl{font-size:16px;line-height:1.4;margin:5px 0}
 .bzmid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;gap:18px}
 .bzbtn{width:min(92vw,58vh);aspect-ratio:1;border-radius:50%;border:0;font-family:'Archivo Black',system-ui,sans-serif;font-size:min(44vw,32vh);line-height:1;color:#fff;display:grid;place-items:center;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none;box-shadow:0 10px 40px rgba(0,0,0,.45),inset 0 -10px 30px rgba(0,0,0,.25),inset 0 8px 20px rgba(255,255,255,.22);transition:transform .08s,background .15s}
 .bzbtn:active{transform:scale(.97)}
@@ -504,6 +505,7 @@ button.shown{border-color:var(--gold)!important;color:var(--gold)}
 .mnc.mn-ghost{background:#d9b45a;color:#2c2200;border-style:solid;box-shadow:0 10px 24px rgba(0,0,0,.45);opacity:.95;transition:none}
 .mnc.mn-pop{animation:mnpop .45s ease-out}
 @keyframes mnpop{0%{transform:scale(.8);box-shadow:0 0 0 0 rgba(217,180,90,.8)}60%{transform:scale(1.08)}100%{transform:scale(1);box-shadow:0 0 0 10px rgba(217,180,90,0)}}
+.stgnx{background:rgba(242,193,78,.08);border:.25vmin solid rgba(242,193,78,.5);border-radius:2vmin;padding:2.6vmin 4.5vmin;text-align:left;max-width:92%}.stgnxk{color:#f2c14e;font-size:2.4vmin;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.stgnxt{font-size:5.6vmin;font-weight:700;color:#fff;margin:.4vmin 0 1.6vmin}.stgnxl{font-size:3.5vmin;line-height:1.45;color:#dfe4fa;margin:.6vmin 0}
 .stgq{flex:1;background:#151a3a;border:1px solid #2c3160;border-radius:2.4vmin;padding:2.4vmin 3vmin;display:flex;flex-direction:column;gap:1.8vmin;justify-content:center;align-items:center;text-align:center;overflow:hidden;min-height:0}
 .stgqt{font-size:5.4vmin;font-weight:600;line-height:1.3}
 .stgopts{display:grid;grid-template-columns:1fr 1fr;gap:1.4vmin;width:100%}
@@ -1568,6 +1570,10 @@ function qzIds() {
   return [...s];
 }
 const qzPts = id => QZ.d.scores[id] || 0;
+/* Öffentlicher Punktestand (Bühne): Punkte der laufenden Frage erscheinen erst, wenn die Lösung gezeigt wird */
+const qzPubPts = id => QZ.d.pub && !QZ.d.done ? (QZ.d.pub[id] || 0) : qzPts(id);
+function qzPubRank() { return qzIds().map(id => ({ id, name: qzName(id), p: qzPubPts(id) })).sort((a, b) => b.p - a.p || a.name.localeCompare(b.name, 'de')); }
+function qzPubAdd(id, d) { if (QZ.d.pub) QZ.d.pub[id] = Math.round(((QZ.d.pub[id] || 0) + d) * 10) / 10; }
 const fmtp = n => String(Math.round(n * 10) / 10).replace('.', ',');
 function qzPlaces(rk) {
   const out = [], ties = [];
@@ -1859,11 +1865,11 @@ function qzKontoNote(q) {
   return box(`<b>🏁 Alle sind ausgeschieden</b><p style="margin:6px 0 0">Sieger: <b>${esc(qzName(a))}</b> (${why}).</p>`);
 }
 function qzGo(i) { QZ.d.idx = i; QZ.d.done = false; QZ.d.tab = 'ueber'; qzSave(); qzReset(); rr(); }
-function qzReset() { qzCerClear(); clearTimeout(QZ.sendTm); if (QZ.d && QZ.d.qs && BZ.ws) { bzSend({ t: 'qshow', q: null }); QZ.d.qs = false; } if (BZ.ws) { bzSend({ t: 'reset' }); bzSend({ t: 'lock' }); if (QZ.d.sent) bzSend({ t: 'qclear' }); } QZ.d.sent = null; QZ.d.rev = null; QZ.lastRes = null; QZ.d.stg = { fr: false, sol: false }; }
+function qzReset() { qzCerClear(); clearTimeout(QZ.sendTm); if (QZ.d && QZ.d.qs && BZ.ws) { bzSend({ t: 'qshow', q: null }); QZ.d.qs = false; } if (BZ.ws) { bzSend({ t: 'reset' }); bzSend({ t: 'lock' }); if (QZ.d.sent) bzSend({ t: 'qclear' }); } QZ.d.sent = null; QZ.d.rev = null; QZ.lastRes = null; QZ.d.stg = { fr: false, sol: false }; QZ.d.pub = Object.assign({}, QZ.d.scores || {}); QZ.lastNx = undefined; }
 function qzNext() { const z = getQuiz(QZ.id); let nx = QZ.d.idx + 1; while (nx < z.questions.length && z.questions[nx].tie) nx++; if (nx >= z.questions.length) { QZ.d.done = true; qzSave(); qzReset(); rr(); window.scrollTo(0, 0); return; } QZ.d.idx = nx; qzSave(); qzReset(); rr(); window.scrollTo(0, 0); }
 function qzPrev() { const z = getQuiz(QZ.id); let pv = QZ.d.idx - 1; while (pv >= 0 && z.questions[pv].tie) pv--; if (pv >= 0) { QZ.d.idx = pv; qzSave(); qzReset(); rr(); window.scrollTo(0, 0); } }
 function qzBack() { qzCerClear(); QZ.d.done = false; qzSave(); rr(); }
-async function qzRestart() { if (!await ask({ icon: '🔄', title: 'Neu starten?', text: 'Alle Punkte werden gelöscht und das Quiz beginnt bei Frage 1.', ok: 'Neu starten', danger: true })) return; qzCerClear(); QZ.d = { idx: 0, tab: 'ueber', scores: {}, extra: [], done: false }; qzSave(); qzReset(); rr(); }
+async function qzRestart() { if (!await ask({ icon: '🔄', title: 'Neu starten?', text: 'Alle Punkte werden gelöscht und das Quiz beginnt bei Frage 1.', ok: 'Neu starten', danger: true })) return; qzCerClear(); QZ.d = { idx: 0, tab: 'ueber', scores: {}, extra: [], done: false, pub: {} }; qzSave(); qzReset(); rr(); }
 function qzPhoneShow(on) {
   const z = getQuiz(QZ.id); if (!z || !QZ.d) return; const q = z.questions[Math.min(QZ.d.idx, z.questions.length - 1)];
   if (!q || q.input !== 'oral' || q.type !== 'emoji') return;
@@ -1876,12 +1882,12 @@ function qzOpen() {
   if (q && q.input === 'oral' && q.type === 'emoji' && !(QZ.d.stg && QZ.d.stg.fr)) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg.fr = true; QZ.d.stg.fxAt = Date.now(); QZ.d.stg.fxDone = false; qzSave(); rr(); }
   setTimeout(() => qzPhoneShow(true), 400);
 }
-function qzAdd(id, d) { QZ.d.scores[id] = Math.round((qzPts(id) + d) * 10) / 10; qzSave(); rr(); }
+function qzAdd(id, d) { qzPubAdd(id, d); QZ.d.scores[id] = Math.round((qzPts(id) + d) * 10) / 10; qzSave(); rr(); }
 function qzExtra(id) { if (!QZ.d.extra.includes(id)) QZ.d.extra.push(id); qzSave(); rr(); }
 function qzRight() {
   const v = BZ.view, a = v && v.buzzes.find(b => b.answering);
   if (!a) { toast('Niemand antwortet gerade'); return; }
-  QZ.d.scores[a.id] = qzPts(a.id) + 1; qzSave(); bzSend({ t: 'lock' });
+  qzPubAdd(a.id, 1); QZ.d.scores[a.id] = qzPts(a.id) + 1; qzSave(); bzSend({ t: 'lock' });
   toast('+1 für ' + qzName(a.id)); rr();
 }
 function qzTool(k) { QZ.from = true; location.hash = '#/w/' + k; }
@@ -2204,14 +2210,40 @@ function qzShowQ() {
     QZ.sendTm = setTimeout(() => { if (QZ.id && QZ.d && QZ.d.idx === i0 && QZ.d.stg && QZ.d.stg.fr && QZ.d.sent !== id) { qzSend(); rr(); } }, wait);
   }
 }
-function qzStg(k) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg[k] = !QZ.d.stg[k]; if (k === 'fr' && QZ.d.stg.fr) { QZ.d.stg.fxAt = Date.now(); QZ.d.stg.fxDone = false; } if (k === 'sol' && QZ.d.stg.sol) QZ.d.stg.fr = true; qzSave(); rr(); if (k === 'fr') { const on = !!QZ.d.stg.fr; setTimeout(() => qzPhoneShow(on), 400); } if (k === 'sol' && QZ.d.stg.sol) qzAutoTap(); }
+function qzStg(k) { QZ.d.stg = QZ.d.stg || { fr: false, sol: false }; QZ.d.stg[k] = !QZ.d.stg[k]; if (k === 'fr' && QZ.d.stg.fr) { QZ.d.stg.fxAt = Date.now(); QZ.d.stg.fxDone = false; } if (k === 'sol' && QZ.d.stg.sol) { QZ.d.stg.fr = true; QZ.d.pub = null; } qzSave(); rr(); if (k === 'fr') { const on = !!QZ.d.stg.fr; setTimeout(() => qzPhoneShow(on), 400); } if (k === 'sol' && QZ.d.stg.sol) qzAutoTap(); }
 /* --- Inhalt, den die Bühne bekommt (nur, was freigegeben ist) --- */
+/* Hinweis vor der Frage: erscheint nur, wenn sich die Frageart (bzw. ihre Regeln) gegenüber der vorigen Frage ändert */
+function qzHint(q, A) {
+  if (!q) return null;
+  const I = q.input, emo = q.type === 'emoji' ? ['😀 Errate, was die Emojis zeigen'] : [];
+  if (q.tie) return { t: 'Stechfrage', l: ['⚔️ Nur die Gleichstehenden spielen', I === 'dial' ? '🎯 Am nächsten dran gewinnt' : '🏆 Entscheidet über die Platzierung'] };
+  const fast = !!q.fast && ['tap', 'type', 'hand', 'sort'].includes(I), win = fast ? '⚡ Nur die schnellste richtige Antwort: +1' : '✅ Richtig: +1';
+  const T = { text: I === 'oral' ? 'Frage mit Buzzer' : I === 'hand' ? 'Frage zum Schreiben' : 'Frage zum Tippen', mc: 'Multiple Choice', est: 'Schätzfrage', sort: 'Sortieren', emoji: 'Emoji-Rätsel', bluff: 'Bluffen', poker: 'Hoch pokern' }[q.type] || QTYPE_LBL[q.type] || 'Frage';
+  let l;
+  if (I === 'oral') l = [...emo, '🔔 Wer es weiß, buzzert', '🗣️ Wer zuerst drückt, antwortet', '✅ Richtig: +1'];
+  else if (I === 'type') l = [...emo, '✍️ Antwort am Handy eingeben und einloggen', win];
+  else if (I === 'hand') l = [...emo, '✍️ Antwort aufs Handy schreiben und einloggen', win];
+  else if (I === 'tap') l = ['🅰️ Eine Antwort antippen', win];
+  else if (I === 'dial') l = ['🎯 Wert am Stellrad einstellen und einloggen', A && A.on ? '📉 Die Abweichung wird von deinem Konto abgezogen' : '✅ Beste Schätzung: +1'];
+  else if (I === 'sort') l = ['↕️ In die richtige Reihenfolge ziehen', fast ? win : (q.sortMode || 'all') === 'part' ? '✅ +1 je richtigem Platz' : '✅ Alles richtig: +1'];
+  else if (I === 'bluff') l = ['🃏 Erfinde eine glaubwürdige Antwort', '🔍 Finde danach die echte', '✅ Richtig: +2 · +1 für jeden, der auf deinen Bluff reinfällt'];
+  else if (I === 'poker') l = ['💰 Biete, wie viele Antworten du weißt', '🗣️ Das höchste Gebot muss liefern', '✅ Geschafft: +3 · Fehler: −1'];
+  else l = [win];
+  if (q.zock && ['tap', 'type', 'hand'].includes(I) && q.type !== 'est') l.push('🎲 Danach darfst du zocken: +1 je richtigem Tipp · ein Fehler = 0');
+  return { t: T, l };
+}
+function qzHintNew(z, i) {
+  const q = z.questions[i], h = qzHint(q, z.account); if (!h || q.tie) return h;
+  let j = i - 1; while (j >= 0 && z.questions[j].tie) j--;
+  if (j < 0) return h;
+  return JSON.stringify(qzHint(z.questions[j], z.account)) === JSON.stringify(h) ? null : h;
+}
 function qzStagePayload() {
   const z = getQuiz(QZ.id); if (!z) return null;
   if (!z.questions.length && !(z.from && z.from.free)) return null;
   if (!z.questions.length) {
     const L0 = stl(z.id), v0 = BZ.view, A0 = z.account;
-    const o0 = { v: 1, free: true, title: (BZ.leader && v0 && v0.game && v0.game.title) || 'Werkzeuge', leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: 0, n: 0, done: false, layout: { items: stVis(L0).map(f => ({ f })) }, big: false, q: null, buzz: { mode: 'buzz', open: !!(v0 && v0.round.open), order: (v0 ? v0.buzzes : []).map(b => ({ rank: b.rank, name: b.name, ans: b.answering, wrong: b.wrong })) }, pts: qzRank().map(x => ({ name: x.name, p: x.p, k: A0.on ? qzKonto(x.id) : null })), acc: !!A0.on };
+    const o0 = { v: 1, free: true, title: (BZ.leader && v0 && v0.game && v0.game.title) || 'Werkzeuge', leader: QZ.d.leader ? qzName(QZ.d.leader) : '', idx: 0, n: 0, done: false, layout: { items: stVis(L0).map(f => ({ f })) }, big: false, q: null, buzz: { mode: 'buzz', open: !!(v0 && v0.round.open), order: (v0 ? v0.buzzes : []).map(b => ({ rank: b.rank, name: b.name, ans: b.answering, wrong: b.wrong })) }, pts: qzPubRank().map(x => ({ name: x.name, p: x.p, k: A0.on ? qzKonto(x.id) : null })), acc: !!A0.on };
     const g0 = QZ.d.stg || {}; if (g0.pressAt && Date.now() - g0.pressAt < 10000) o0.press = g0.pressAt;
     return o0;
   }
@@ -2219,6 +2251,7 @@ function qzStagePayload() {
   const i = Math.min(QZ.d.idx, z.questions.length - 1), q = z.questions[i], L = stl(z.id), g = QZ.d.stg || {}, v = BZ.view, A = z.account;
   const o = { v: 1, cer: QZ.d.done && QZ.d.cer ? QZ.d.cer : null, title: (BZ.leader && BZ.view && BZ.view.game && BZ.view.game.title) || z.name, leader: QZ.d.leader ? qzName(QZ.d.leader) : '', qm: !BZ.leader && !QZ.d.leader, idx: z.questions.slice(0, i + 1).filter(x => !x.tie).length, n: z.questions.filter(x => !x.tie).length, tie: !!(q && q.tie), done: !!QZ.d.done, layout: { items: stVis(L).map(f => ({ f })) }, big: !!g.big, q: null, buzz: null, pts: [], acc: !!A.on };
   const claimed = v ? v.roster.filter(r => r.taken).length : 0;
+  if (!g.fr && !QZ.d.done && !(v && (v.round.open || v.buzzes.length || v.q))) o.nx = qzHintNew(z, i);
   if (g.fr && !QZ.d.done) {
     const u = q.type === 'est' ? q.est.unit : '';
     o.q = { fx: q.fx && q.fx.mode && q.media && q.media.kind === 'image' ? Object.assign({ mode: q.fx.mode, dur: q.fx.dur || 12, seq: g.fxAt || 0, done: !!g.fxDone }, q.fx.mode === 'grid' ? { n: q.fx.n || 4, last: q.fx.last || [], per: q.fx.per || 2, auto: q.fx.auto !== false, step: g.gstepAt === g.fxAt ? g.gstep || 0 : 0, key: q.id } : {}) : null, text: qTextOf(q), emoji: q.type === 'emoji' ? q.emoji : '', cat: q.type === 'emoji' ? q.cat : '', hint: q.type === 'emoji' ? q.hint : '', type: q.type, options: q.type === 'mc' ? q.options : null, hasImg: !!(q.media && q.media.kind === 'image'), only: (BZ.view && BZ.view.q && BZ.view.q.only && QZ.d.tie && QZ.d.tie.qid === (q && q.id)) ? BZ.view.q.only.map(qzName) : null, zock: (((BZ.view && BZ.view.q && BZ.view.q.zocks) || {}), Object.keys((BZ.view && BZ.view.q && BZ.view.q.zocks) || {}).filter(i => !BZ.view.q.zocks[i].pass).map(qzZnm)), items: q.type === 'sort' ? (((QZ.d.shuf || {})[q.id] || []).map(i => q.items.filter(x => x.trim())[i])) : null, est: q.type === 'est' ? { min: numv(q.est.min), max: numv(q.est.max), unit: u } : null, sol: !!g.sol, solution: g.sol ? (q.type === 'text' || q.type === 'emoji' ? q.answer : q.type === 'mc' ? q.correct : q.type === 'sort' ? q.items.filter(x => x.trim()) : numv(q.est.value)) : null };
@@ -2245,7 +2278,7 @@ function qzStagePayload() {
       o.spot = { name: qzName(a.id), txt: q.input === 'hand' ? '' : String(txt || ''), img: q.input === 'hand' ? (QZ.spotImg || {})[q.id + '|' + a.id] || null : null }; } }
   }
   if (g.fr && !QZ.d.done && q.media && q.media.kind === 'audio' && q.media.data && q.media.data.length <= 680000) o.snd = { seq: g.sndAt || g.fxAt || 0, off: g.sndOff || 0 };
-  o.pts = qzRank().map(x => ({ name: x.name, p: x.p, k: A.on ? qzKonto(x.id) : null }));
+  o.pts = qzPubRank().map(x => ({ name: x.name, p: x.p, k: A.on ? qzKonto(x.id) : null }));
   return o;
 }
 async function qzStageImg(q) {
@@ -2288,6 +2321,7 @@ function qzStageSync() {
   const p = qzStagePayload(); if (!p) return;
   const js = JSON.stringify(p);
   if (js !== QZ.lastStage) { if (bzSend({ t: 'stage', s: p })) QZ.lastStage = js; }
+  { const jn = JSON.stringify(p.nx || null); if (jn !== QZ.lastNx && bzSend({ t: 'nxt', h: p.nx || null })) QZ.lastNx = jn; }
   { const z2 = getQuiz(QZ.id), q2 = z2 && z2.questions[Math.min(QZ.d.idx, z2.questions.length - 1)], on = !!(QZ.d.stg && QZ.d.stg.sol && !QZ.d.done && q2 && BZ.view && BZ.view.q);
     let r = null, pm = null, sol = ''; if (on) { r = {}; pm = {}; sol = qzSolText(q2); BZ.view.q.answers.forEach(a => { const w = awOf(q2.id, a.id); if (w) { r[a.id] = w > 0 ? 'ok' : 'no'; if (w > 0) pm[a.id] = w; } }); }
     const j2 = JSON.stringify([r, pm, sol]); if (j2 !== (QZ.lastRes || 'null') && bzSend({ t: 'qres', r, p: pm, sol })) QZ.lastRes = j2; }
@@ -2446,6 +2480,7 @@ function stgQPct(Q) {
 }
 function stgWaitQ(S) {
   const a = S.idx <= 1 ? STG_WAIT_FIRST : STG_WAIT_NEXT;
+  if (S.nx && S.nx.t) return `<div class="stgq"><div class="stgnx"><div class="stgnxk">Neue Frageart</div><div class="stgnxt">${esc(S.nx.t)}</div>${(S.nx.l || []).map(x => `<div class="stgnxl">${esc(x)}</div>`).join('')}</div><div class="stgsm">${a[(S.idx * 7 + 3) % a.length]}</div></div>`;
   return `<div class="stgq"><div class="stgbig" style="color:#8b90bd">${a[(S.idx * 7 + 3) % a.length]}</div></div>`;
 }
 function stgQuestion(S) {
@@ -2761,13 +2796,16 @@ const PB_WAIT_FIRST = ['Gleich geht es los', 'Der Spielleiter macht die letzten 
 const PB_WAIT_NEXT = ['Gleich kommt die nächste Frage', 'Kurze Pause, gleich geht es weiter', 'Haltet euch bereit', 'Die nächste Frage naht', 'Gleich wird es spannend', 'Konzentration, gleich geht es weiter'];
 const PB_WAIT_TOOLS = ['Gleich geht es weiter', 'Der Spielleiter macht sich bereit', 'Einen Moment noch', 'Gleich wird es spannend'];
 function pbWait(el, s, me, dot) {
-  const key = (s.game.title || '') + '|' + (PB.lastQ || 0) + '|' + (PB.waitSeq || 0);
-  if (PB.waitKey !== key || !$('bzwait')) {
-    PB.waitKey = key;
-    const L = s.game.quiz === false ? PB_WAIT_TOOLS : (PB.lastQ ? PB_WAIT_NEXT : PB_WAIT_FIRST);
-    PB.waitTxt = L[Math.floor(Math.random() * L.length)];
+  const key = (s.game.title || '') + '|' + (PB.lastQ || 0) + '|' + (PB.waitSeq || 0), nk = key + '|' + JSON.stringify(s.nxt || null);
+  if (PB.waitNk !== nk || !$('bzwait')) {
+    PB.waitNk = nk;
+    if (PB.waitKey !== key || !PB.waitTxt) {
+      PB.waitKey = key;
+      const L = s.game.quiz === false ? PB_WAIT_TOOLS : (PB.lastQ ? PB_WAIT_NEXT : PB_WAIT_FIRST);
+      PB.waitTxt = L[Math.floor(Math.random() * L.length)];
+    }
     el.__zi = 1; el.innerHTML = `<div class="bztop"><span class="bzme">${me.emoji ? `<span class="ava" style="background:${me.color || '#3a4285'}">${me.emoji}</span>` : ''}${esc(me.name)}${dot}</span><button class="bzchg" onclick="pbRelease()">Name ändern</button></div>
-    <div class="bzmid" id="bzwait" style="text-align:center;padding:0 22px"><div class="muted" style="margin-bottom:10px">${esc(s.game.title || 'Spiel')}</div><div style="font-size:26px;font-weight:700;line-height:1.3">${esc(PB.waitTxt)}</div>${s.game.leader ? `<div class="muted" style="margin-top:14px">Spielleiter: ${esc(s.game.leader)}</div>` : ''}</div>`;
+    <div class="bzmid" id="bzwait" style="text-align:center;padding:0 22px"><div class="muted" style="margin-bottom:10px">${esc(s.game.title || 'Spiel')}</div><div style="font-size:26px;font-weight:700;line-height:1.3">${esc(PB.waitTxt)}</div>${pbNxt(s) ? `<div style="margin-top:18px;display:flex;justify-content:center">${pbNxt(s)}</div>` : ''}${s.game.leader ? `<div class="muted" style="margin-top:14px">Spielleiter: ${esc(s.game.leader)}</div>` : ''}</div>`;
   }
 }
 function pbPaint() {
@@ -2776,7 +2814,7 @@ function pbPaint() {
   const dot = `<span class="bzdot${PB.ws && PB.ws.readyState === 1 ? '' : ' off'}"></span>`;
   if (!s) { el.innerHTML = `<div class="bzc"><h2>${PB.err ? 'Hoppla' : 'Verbinde …'}</h2><p class="muted">${esc(PB.err || 'Einen Moment bitte.')}</p></div>`; return; }
   if (!s.me) {
-    el.innerHTML = `<div class="bzc"><h2>Wer bist du?</h2><div class="bzlist">${s.roster.map(r => `<button class="bzn sec" ${r.taken ? 'disabled' : ''} data-id="${esc(r.id)}" onclick="pbClaim(this.dataset.id)">${r.emoji ? `<span class="ava" style="background:${r.color || '#3a4285'}">${r.emoji}</span>` : ''}<span>${esc(r.name)}</span>${r.taken ? '<small class="muted" style="margin-left:auto">vergeben</small>' : ''}</button>`).join('')}</div>
+    el.innerHTML = `<div class="bzc"><h2>Wer bist du?</h2><div class="bzlist">${s.roster.map(r => `<button class="bzn sec" ${r.taken ? 'disabled' : ''} data-id="${esc(r.id)}" onclick="pbClaim(this.dataset.id)">${r.emoji ? `<span class="ava" style="background:${r.color || '#3a4285'}">${r.emoji}</span>` : ''}<span>${esc(r.name)}</span>${r.taken ? '<small class="muted" style="margin-left:auto">vergeben</small>' : r.back ? '<small style="margin-left:auto;color:var(--gold)">↩ wieder einsteigen</small>' : ''}</button>`).join('')}</div>
     <div class="addrow"><input id="bzGuest" placeholder="Anderer Name" enterkeyhint="done" onkeydown="if(event.key==='Enter')pbGuest()"><button onclick="pbGuest()">OK</button></div>${dot}</div>`;
     return;
   }
@@ -2792,7 +2830,7 @@ function pbPaint() {
   else if (R.open) { cls = 'ready'; sub = 'Bereit'; }
   else { cls = 'wait'; big = 'Gesperrt'; sub = 'Warte auf die nächste Runde'; }
   el.innerHTML = `<div class="bztop"><span class="bzme">${me.emoji ? `<span class="ava" style="background:${me.color || '#3a4285'}">${me.emoji}</span>` : ''}${esc(me.name)}${dot}</span><button class="bzchg" onclick="pbRelease()">Name ändern</button></div>
-  <div class="bzmid">${pbQShow(s)}<button class="bzbtn ${cls}${s.qshow ? ' sm' : ''}" onpointerdown="pbPress(event)">${esc(String(big))}</button><div class="bzs">${esc(sub)}</div></div>`;
+  <div class="bzmid">${pbQShow(s)}${!s.qshow && !R.open && !m ? pbNxt(s) : ''}<button class="bzbtn ${cls}${s.qshow || (!R.open && !m && pbNxt(s)) ? ' sm' : ''}" onpointerdown="pbPress(event)">${esc(String(big))}</button><div class="bzs">${esc(sub)}</div></div>`;
 }
 
 function pbFinal(el, s, me, dot) {
@@ -2885,6 +2923,7 @@ async function urkundeShare() {
 const dec = st => (st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st))));
 const fnum = (n, st) => Number(n).toFixed(dec(st)).replace('.', ',');
 function pbAns(v) { if (!pbSend({ t: 'answer', v })) toast('Keine Verbindung'); }
+function pbNxt(s) { const N = !s.q && s.nxt; if (!N || !N.t) return ''; return `<div class="bznx"><div class="bznxk">Neue Frageart</div><div class="bznxt">${esc(N.t)}</div>${(N.l || []).map(x => `<div class="bznxl">${esc(x)}</div>`).join('')}</div>`; }
 function pbQShow(s) {
   const Q = s.qshow; if (!Q) return '';
   const n = Q.emoji ? Array.from(Q.emoji.replace(/\s/g, '')).length || 1 : 0, sz = Math.max(30, Math.min(64, 300 / (n * 1.2)));
@@ -3650,7 +3689,7 @@ function oyHtml() {
   const S = OY.st; if (!S) return head + '<div class="empty">Verbinde …</div>';
   const me = S.roster.find(r => r.mine);
   try { const old = JSON.parse(lsGet(OLY_KEY, 'null')) || {}; lsSet(OLY_KEY, JSON.stringify({ code: OY.code, srv: OY.srv, name: me ? me.name : '', last: me ? me.name : (old.code === OY.code ? old.last || old.name || '' : '') })); } catch (e) { logErr(e); }
-  if (!me) return head + `<div class="mhead"><h2>Wer bist du?</h2></div><p class="muted">Tippe auf deinen Namen.</p>` + S.roster.map(r => r.taken ? `<div class="mrow" style="opacity:.45"><span class="grow">${esc(r.name)}</span><span class="muted">vergeben</span></div>` : `<button class="sec" style="width:100%;margin-bottom:6px;text-align:left" onclick="oyClaim('${r.id}')">${esc(r.name)}</button>`).join('') || '<div class="empty">Noch keine Namen eingetragen.</div>';
+  if (!me) return head + `<div class="mhead"><h2>Wer bist du?</h2></div><p class="muted">Tippe auf deinen Namen.</p>` + S.roster.map(r => r.taken ? `<div class="mrow" style="opacity:.45"><span class="grow">${esc(r.name)}</span><span class="muted">vergeben</span></div>` : `<button class="sec" style="width:100%;margin-bottom:6px;text-align:left" onclick="oyClaim('${r.id}')">${esc(r.name)}${r.back ? ' <small style="float:right;color:var(--gold)">↩ wieder einsteigen</small>' : ''}</button>`).join('') || '<div class="empty">Noch keine Namen eingetragen.</div>';
   if (S.final && !S.game) {
     const F = S.final, mf = F.find(x => x.id === me.id), nmOf = id => (S.roster.find(r => r.id === id) || {}).name || '';
     const med = x => [['g', x.c[0]], ['s', x.c[1]], ['b', x.c[2]]].filter(a => a[1]).map(a => `<i class="medal ${a[0] === 'g' ? 'gold' : a[0] === 's' ? 'silver' : 'bronze'}"></i>`.repeat(a[1])).join('');
