@@ -23,10 +23,10 @@ export function setRoster(st, list) {
   return true;
 }
 
-export function claim(st, dev, rid) {
+export function claim(st, dev, rid, alive) {
   const r = st.roster.find(x => x.id === rid);
   if (!r) return 'unknown';
-  if (st.claims[rid] && st.claims[rid] !== dev) return 'taken';
+  if (st.claims[rid] && st.claims[rid] !== dev && (!alive || alive(st.claims[rid]))) return 'taken';
   release(st, dev);
   st.claims[rid] = dev;
   return 'ok';
@@ -222,10 +222,16 @@ export function setQRes(st, r, p, sol) {
   const pp = {}; if (p && typeof p === "object") Object.keys(p).slice(0, 60).forEach(id => { const v = Number(p[id]); if (Number.isFinite(v) && v >= -1000 && v <= 1000) pp[String(id).slice(0, 24)] = Math.round(v * 100) / 100; });
   st.qres = o; st.qresp = pp; st.qsol = typeof sol === "string" ? sol.slice(0, 300) : ""; return true;
 }
-export function setFinal(st, list) {
+export function setFinal(st, list, meta) {
+  st.finalMeta = meta && typeof meta === 'object' ? { n: clean(meta.n, 80), d: clean(meta.d, 10), p: clean(meta.p, 40) } : null;
   if (!Array.isArray(list)) { st.final = null; return true; }
   st.final = list.slice(0, 60).filter(x => x && typeof x === 'object').map(x => ({ id: clean(x.id, 24), rank: Math.max(1, Math.min(99, Number(x.rank) || 1)), pts: Math.round(Number(x.pts) * 10) / 10 || 0, c: [0, 1, 2].map(i => Math.max(0, Math.min(99, Number(x.c && x.c[i]) || 0))) })).filter(x => x.id);
   return true;
+}
+export function setNext(st, h) {
+  if (!h || typeof h !== 'object') { st.nxt = null; return true; }
+  const t = clean(h.t, 60), l = Array.isArray(h.l) ? h.l.slice(0, 6).map(x => clean(x, 120)).filter(Boolean) : [];
+  st.nxt = t ? { t, l } : null; return true;
 }
 export function setQShow(st, q) {
   if (!q) { st.qshow = null; return true; }
@@ -270,7 +276,7 @@ export function resultSet(st, rid, places) {
   st.result = { title: st.game.title, places: p }; gameEnd(st); return true;
 }
 export function resultClear(st) { st.result = null; }
-export function gameEnd(st) { st.prep = null; st.leader = null; st.game = null; resetBuzz(st); st.round.open = false; clearQuestion(st); st.stage = null; st.stimer = null; }
+export function gameEnd(st) { st.prep = null; st.leader = null; st.game = null; resetBuzz(st); st.round.open = false; clearQuestion(st); st.stage = null; st.stimer = null; st.nxt = null; }
 export const isLeader = (st, rid) => !!(rid && st.leader && st.leader === rid);
 
 /* ---- Einwurf (geheim hinterlegtes Quiz) ---- */
@@ -299,7 +305,7 @@ export function dropInfo(st, rid) {
 
 const nameOf = (st, id) => (st.roster.find(r => r.id === id) || {}).name || '?';
 
-export function viewForPlayer(st, dev) {
+export function viewForPlayer(st, dev, alive) {
   const me = ridOf(st, dev), R = st.round, gs = groups(st), ans = answering(st);
   let mine = null;
   if (me) {
@@ -308,10 +314,12 @@ export function viewForPlayer(st, dev) {
   }
   const out = {
     t: 'state', me, kind: st.kind || 'quiz', drop: me ? dropInfo(st, me) : null, game: st.game ? { title: st.game.title, leader: nameOf(st, st.leader), mine: !!me && me === st.leader, quiz: st.game.quiz !== false } : null, prep: st.prep && !st.game ? { title: st.prep.title, quiz: st.prep.quiz, mine: !!me && me === st.prep.rid } : null,
-    roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id], mine: r.id === me, lead: !!st.leader && r.id === st.leader })),
+    roster: st.roster.map(r => ({ id: r.id, name: r.name, emoji: r.emoji, color: r.color, taken: !!st.claims[r.id] && (!alive || alive(st.claims[r.id])), back: !!st.claims[r.id] && !!alive && !alive(st.claims[r.id]) && st.claims[r.id] !== dev, mine: r.id === me, lead: !!st.leader && r.id === st.leader })),
     round: { no: R.no, open: R.open, mine, answering: ans.map(i => nameOf(st, i)), anyBuzz: R.buzzes.length > 0 },
     qshow: st.qshow || null,
+    nxt: !st.q && st.nxt ? st.nxt : null,
     final: st.final || null,
+    finalMeta: st.finalMeta || null,
     q: st.q ? { no: st.q.no, input: st.q.input, text: st.q.text, emoji: st.q.emoji || '', cat: st.q.cat || '', hint: st.q.hint || '', options: st.q.options || null, items: st.q.items || null, est: st.q.est || null, open: st.q.open, fast: !!st.q.fast, zock: st.q.zock ? { ztip: st.q.ztip || 'any', tips: zockTipsOpen(st), mode: st.q.zock, taken: Object.values(st.q.zocks).some(z => !z.pass), done: !!(me && st.q.zocks[me]), mine: me && st.q.zocks[me] && !st.q.zocks[me].pass ? st.q.zocks[me] : null } : null, pos: me && st.q.answers[me] ? 1 + Object.keys(st.q.answers).filter(i => st.q.answers[i].t < st.q.answers[me].t).length : null, mine: me ? st.q.answers[me] !== undefined : false, v: me && st.q.answers[me] && !st.q.answers[me].hand ? st.q.answers[me].v : null } : null,
   };
   if (out.q) { out.q.rev = !!st.qres; out.q.res = me && st.qres ? st.qres[me] || null : null; out.q.rp = me && st.qres && st.qresp && st.qresp[me] !== undefined ? st.qresp[me] : null; out.q.sol = st.qres ? st.qsol || '' : ''; }

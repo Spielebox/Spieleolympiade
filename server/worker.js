@@ -13,7 +13,7 @@ const rnd = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); ret
 const makeCode = () => Array.from(rnd(4), (b) => ALPHA[b % ALPHA.length]).join("");
 const makeKey = () => Array.from(rnd(16), (b) => b.toString(16).padStart(2, "0")).join("");
 const LIFETIME = 24 * 3600 * 1000;
-const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stageaud", "stimer", "qlock", "qopen", "qclear", "qshow", "qres", "final", "gameend", "gshare", "bgo", "bshow", "pclose", "pjudge", "pundo", "pend"]);
+const LEADER_OPS = new Set(["open", "lock", "unlock", "reset", "wrong", "markWrong", "ask", "stage", "stageimg", "stageaud", "stimer", "qlock", "qopen", "qclear", "qshow", "nxt", "qres", "final", "gameend", "gshare", "bgo", "bshow", "pclose", "pjudge", "pundo", "pend"]);
 const OLY_LIFETIME = 90 * 24 * 3600 * 1000;
 
 export default {
@@ -46,7 +46,7 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.rate = new WeakMap();
+    this.rate = new WeakMap(); this.seen = new Map(); this.wokeAt = Date.now();
     this.hdraft = { no: 0, d: {} };
     this.st = null;
     this.hand = {};
@@ -104,6 +104,11 @@ export class Room extends DurableObject {
   att(ws) { try { return ws.deserializeAttachment() || {}; } catch (e) { return {}; } }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch (e) {} }
 
+  /* Ist das Gerät, das einen Namen belegt, noch wirklich da? (Verbindung offen und in den letzten 15 s etwas gesendet; Handys pingen alle 3 s) */
+  aliveFn() {
+    const on = this.onlineDevs(), now = Date.now();
+    return (dev) => { if (!on.has(dev)) return false; const t = this.seen.get(dev); return t ? now - t < 15000 : now - this.wokeAt < 15000; };
+  }
   onlineDevs() {
     const s = new Set();
     this.getSockets().forEach((ws) => { const a = this.att(ws); if (a.role === "player" && a.dev) s.add(a.dev); });
@@ -112,12 +117,12 @@ export class Room extends DurableObject {
 
   broadcast() {
     if (!this.st) return;
-    const online = this.onlineDevs();
+    const online = this.onlineDevs(), alive = this.aliveFn();
     this.getSockets().forEach((ws) => {
       const a = this.att(ws);
       if (a.role === "host") this.send(ws, L.viewForHost(this.st, online, this.hand));
       else if (a.role === "player") {
-        this.send(ws, L.viewForPlayer(this.st, a.dev));
+        this.send(ws, L.viewForPlayer(this.st, a.dev, alive));
         if (L.isLeader(this.st, L.ridOf(this.st, a.dev))) this.send(ws, L.viewForHost(this.st, online, this.hand));
       }
       else if (a.role === "stage") this.send(ws, this.stageMsg(false));
@@ -136,6 +141,7 @@ export class Room extends DurableObject {
     { let b = this.rate.get(ws); if (!b) { b = {}; this.rate.set(ws, b); } if (!L.rateOk(b, this.att(ws).role === "host", Date.now())) return; }
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const now = Date.now();
+    { const a0 = this.att(ws); if (a0.role === "player" && a0.dev) this.seen.set(a0.dev, now); }
     if (m.t === "ping") { this.send(ws, { t: "pong", c: m.c, s: now }); return; }
 
     let a = this.att(ws);
@@ -149,7 +155,7 @@ export class Room extends DurableObject {
         return;
       } else {
         const dev = String(m.dev || "").slice(0, 40); if (!dev) return;
-        a = { role: "player", dev };
+        a = { role: "player", dev }; this.seen.set(dev, now);
       }
       ws.serializeAttachment(a);
       this.broadcast();
@@ -218,9 +224,10 @@ export class Room extends DurableObject {
           L.lockQuestion(this.st); changed = true; break;
         }
         case "qshow": L.setQShow(this.st, m.q); changed = true; break;
+        case "nxt": L.setNext(this.st, m.h); changed = true; break;
         case "qopen": L.openQuestion(this.st); changed = true; break;
         case "qres": L.setQRes(this.st, m.r, m.p, m.sol); changed = true; break;
-        case "final": L.setFinal(this.st, m.list); changed = true; break;
+        case "final": L.setFinal(this.st, m.list, m.meta); changed = true; break;
         case "qclear": L.clearQuestion(this.st); await this.clearHand(); changed = true; break;
         case "dropinfo": { const id = String(m.id); this.send(ws, { t: "dropinfo", id, ...L.dropInfo(this.st, id) }); break; }
         case "dropget": {
@@ -240,7 +247,7 @@ export class Room extends DurableObject {
       }
     } else if (a.role === "player") {
       switch (m.t) {
-        case "claim": { const r = L.claim(this.st, a.dev, String(m.id)); if (r !== "ok") this.send(ws, { t: "error", e: r }); changed = true; break; }
+        case "claim": { const r = L.claim(this.st, a.dev, String(m.id), this.aliveFn()); if (r !== "ok") this.send(ws, { t: "error", e: r }); changed = true; break; }
         case "guest": { const r = L.addGuest(this.st, a.dev, m.name); if (r !== "ok") this.send(ws, { t: "error", e: r }); changed = true; break; }
         case "dropstart": {
           const rid = L.ridOf(this.st, a.dev); if (!rid) break;
